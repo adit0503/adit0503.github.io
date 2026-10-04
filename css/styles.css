@@ -977,7 +977,7 @@ button {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1040px) {
   .top-nav {
     position: fixed;
     top: var(--header-height);
@@ -1008,6 +1008,9 @@ button {
   .hamburger {
     display: flex;
   }
+}
+
+@media (max-width: 768px) {
   .header-actions .btn-sm {
     display: none;
   }
@@ -1082,4 +1085,8 @@ button {
   .skills-grid {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 480px) {
+  .footer-links { flex-wrap: wrap; justify-content: center; gap: 12px 20px; }
 }

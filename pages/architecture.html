@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Architecture &amp; Design — Aditya Shashank Chavan</title>
+    <meta name="description" content="How I design data platforms: a reference lakehouse blueprint, engineering principles, architecture case studies, and the design decisions behind them." />
+    <link rel="canonical" href="https://adit0503.github.io/pages/architecture.html" />
+    <meta property="og:title" content="Architecture &amp; Design — Aditya Shashank Chavan" />
+    <meta property="og:description" content="Reference lakehouse blueprint, design principles, case studies and decision records from building data platforms for regulated enterprises." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://adit0503.github.io/pages/architecture.html" />
+    <meta property="og:image" content="https://adit0503.github.io/img/og-card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../css/styles.css" />
+    <link rel="stylesheet" href="../css/architecture.css" />
+    <noscript><style>.animate-in{opacity:1!important;transform:none!important;}</style></noscript>
+    <script>(function(){var t=localStorage.getItem('theme')||(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);})();</script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="../index.html" class="logo">AC</a>
+        <nav class="top-nav" id="main-nav">
+          <a href="../index.html">Home</a>
+          <a href="experience.html">Experience</a>
+          <a href="projects.html">Projects</a>
+          <a class="active" href="architecture.html">Architecture</a>
+          <a href="skills.html">Skills</a>
+          <a href="education.html">Education</a>
+          <a href="../knowledge/index.html">Knowledge Base</a>
+        </nav>
+        <div class="header-actions">
+          <button class="theme-toggle" id="theme-toggle" aria-label="Toggle theme">
+            <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+          </button>
+          <a class="btn btn-sm" href="mailto:adit0503@gmail.com?subject=Resume%20request&amp;body=Hi%20Aditya%2C%0A%0AI%20came%20across%20your%20portfolio%20and%20would%20like%20a%20copy%20of%20your%20resume.%0A%0AName%3A%0ACompany%3A%0ARole%20I%27m%20hiring%20for%3A%0A%0AThanks%2C">Request Resume</a>
+          <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+            <span></span><span></span><span></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="page-hero">
+        <div class="container">
+          <span class="section-tag animate-in">Architecture &amp; Design</span>
+          <h1 class="animate-in">How I design data platforms</h1>
+          <p class="page-desc animate-in" style="--delay: 0.1s; max-width: 760px;">The systems I've built, the decisions behind them, and the trade-offs I'd make again (and the ones I wouldn't). Most of this work was for capital markets and insurance firms, where data has to be correct, auditable and governed before it can be fast.</p>
+          <nav class="cs-toc animate-in" style="--delay: 0.15s" aria-label="On this page">
+            <a href="#blueprint">Reference blueprint</a>
+            <a href="#principles">Principles</a>
+            <a href="#case-studies">Case studies</a>
+            <a href="#decisions">Decision records</a>
+            <a href="#frameworks">Frameworks</a>
+            <a href="#leadership">How I lead</a>
+          </nav>
+        </div>
+      </section>
+
+      <!-- Blueprint -->
+      <section class="section" id="blueprint" style="padding-top: 24px;">
+        <div class="container">
+          <div class="section-header animate-in" style="margin-bottom: 24px;">
+            <span class="section-tag">Reference blueprint</span>
+            <h2>The lakehouse I start from</h2>
+            <p style="color: var(--text-secondary); margin-top: 12px; max-width: 760px; line-height: 1.75;">Every engagement changes the engines (Cloudera, EMR, Glue, Databricks, BigQuery) and the table format. The shape stays the same: capture change at the source, keep it immutable, derive everything else, gate promotion on reconciliation, and treat governance and operations as a control plane rather than an afterthought.</p>
+          </div>
+
+          <figure class="diagram animate-in">
+            <div class="diagram-scroll">
+<!--DG:blueprint-->
+<svg viewBox="0 0 1100 540" role="img" aria-labelledby="blueprint-title blueprint-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="blueprint-title">Reference lakehouse blueprint</title>
+<desc id="blueprint-desc">Sources (databases, files, event streams) are ingested by log-based CDC, batch extract or streaming into an immutable bronze layer, promoted through a reconciliation gate to conformed silver, through a test gate to gold data products, and served to SQL engines, BI and ML. A control plane (registry, orchestration, maintenance, observability) and a governance plane (catalog, lineage and tags, access policy) span all layers.</desc>
+<defs><marker id="blueprint-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead"/></marker><marker id="blueprint-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead soft"/></marker><marker id="blueprint-gov" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead gov"/></marker><marker id="blueprint-ops" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead ops"/></marker><marker id="blueprint-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead warn"/></marker></defs>
+<g class="dg-zone source"><rect x="16" y="40" width="152" height="312" rx="14"/><text class="dg-k" x="30" y="62">Sources</text></g>
+<g class="dg-zone ingest"><rect x="180" y="40" width="170" height="312" rx="14"/><text class="dg-k" x="194" y="62">Ingest</text></g>
+<g class="dg-zone "><rect x="364" y="40" width="520" height="312" rx="14"/><text class="dg-k" x="378" y="62">Lakehouse</text></g>
+<g class="dg-zone serve"><rect x="898" y="40" width="186" height="312" rx="14"/><text class="dg-k" x="912" y="62">Serve</text></g>
+<g class="dg-zone ops"><rect x="16" y="372" width="652" height="150" rx="14"/><text class="dg-k" x="30" y="394">Control plane</text></g>
+<g class="dg-zone gov"><rect x="682" y="372" width="402" height="150" rx="14"/><text class="dg-k" x="696" y="394">Governance</text></g>
+<path class="dg-flow anim" d="M 154 110 L 194 110" marker-end="url(#blueprint-main)"/>
+<path class="dg-flow anim" d="M 154 206 L 194 206" marker-end="url(#blueprint-main)"/>
+<path class="dg-flow anim" d="M 154 302 L 194 302" marker-end="url(#blueprint-main)"/>
+<path class="dg-flow anim" d="M 336 110 L 358 110"/>
+<path class="dg-flow anim" d="M 336 206 L 358 206"/>
+<path class="dg-flow anim" d="M 336 302 L 358 302"/>
+<path class="dg-flow anim" d="M 358 110 L 358 302"/>
+<path class="dg-flow anim" d="M 358 127 L 380 127" marker-end="url(#blueprint-main)"/>
+<path class="dg-flow anim" d="M 520 127 L 558 127" marker-end="url(#blueprint-main)"/>
+<path class="dg-flow anim" d="M 698 127 L 736 127" marker-end="url(#blueprint-main)"/>
+<path class="dg-flow soft" d="M 450 180 L 450 236"/>
+<path class="dg-flow soft" d="M 628 180 L 628 236"/>
+<path class="dg-flow soft" d="M 804 180 L 804 236"/>
+<path class="dg-flow anim" d="M 872 127 L 892 127"/>
+<path class="dg-flow anim" d="M 892 110 L 892 302"/>
+<path class="dg-flow anim" d="M 892 110 L 912 110" marker-end="url(#blueprint-main)"/>
+<path class="dg-flow anim" d="M 892 206 L 912 206" marker-end="url(#blueprint-main)"/>
+<path class="dg-flow anim" d="M 892 302 L 912 302" marker-end="url(#blueprint-main)"/>
+<path class="dg-flow ops anim" d="M 176 452 L 190 452" marker-end="url(#blueprint-ops)"/>
+<path class="dg-flow ops soft" d="M 423 414 L 423 354" marker-end="url(#blueprint-soft)"/>
+<path class="dg-flow ops soft" d="M 583 414 L 583 354" marker-end="url(#blueprint-soft)"/>
+<path class="dg-flow ops soft" d="M 263 414 L 263 354" marker-end="url(#blueprint-soft)"/>
+<path class="dg-flow gov soft" d="M 884 414 L 884 354" marker-end="url(#blueprint-soft)"/>
+<path class="dg-flow gov soft" d="M 1012 414 L 1012 354" marker-end="url(#blueprint-soft)"/>
+<g class="dg-node source"><rect x="30" y="80" width="124" height="60" rx="10"/><text class="dg-t" x="42" y="110">Databases</text><text class="dg-s" x="42" y="126">Oracle · MSSQL</text></g>
+<g class="dg-node source"><rect x="30" y="176" width="124" height="60" rx="10"/><text class="dg-t" x="42" y="206">Files &amp; feeds</text><text class="dg-s" x="42" y="222">XML · JSON · CSV</text></g>
+<g class="dg-node source"><rect x="30" y="272" width="124" height="60" rx="10"/><text class="dg-t" x="42" y="302">Event streams</text><text class="dg-s" x="42" y="318">apps · clicks</text></g>
+<g class="dg-node ingest"><rect x="194" y="80" width="142" height="60" rx="10"/><text class="dg-t" x="206" y="110">Log-based CDC</text><text class="dg-s" x="206" y="126">GoldenGate · DMS</text></g>
+<g class="dg-node ingest"><rect x="194" y="176" width="142" height="60" rx="10"/><text class="dg-t" x="206" y="206">Batch extract</text><text class="dg-s" x="206" y="222">JDBC · NiFi</text></g>
+<g class="dg-node ingest"><rect x="194" y="272" width="142" height="60" rx="10"/><text class="dg-t" x="206" y="302">Streaming</text><text class="dg-s" x="206" y="318">Kafka · MSK</text></g>
+<g class="dg-node bronze"><rect x="380" y="74" width="140" height="106" rx="10"/><text class="dg-k" x="392" y="98">Bronze</text><text class="dg-t" x="392" y="118">Raw change log</text><text class="dg-s" x="392" y="134">immutable</text><text class="dg-s" x="392" y="150">append-only</text><text class="dg-s" x="392" y="166">replayable</text></g>
+<g class="dg-node silver"><rect x="558" y="74" width="140" height="106" rx="10"/><text class="dg-k" x="570" y="98">Silver</text><text class="dg-t" x="570" y="118">Conformed</text><text class="dg-s" x="570" y="134">typed · deduped</text><text class="dg-s" x="570" y="150">current + history</text><text class="dg-s" x="570" y="166">SCD where needed</text></g>
+<g class="dg-node gold"><rect x="736" y="74" width="136" height="106" rx="10"/><text class="dg-k" x="748" y="98">Gold</text><text class="dg-t" x="748" y="118">Data products</text><text class="dg-s" x="748" y="134">star schema · OBT</text><text class="dg-s" x="748" y="150">360 views</text><text class="dg-s" x="748" y="166">ML features</text></g>
+<g class="dg-node silver"><rect x="380" y="236" width="492" height="74" rx="10"/><text class="dg-k" x="392" y="260">Storage</text><text class="dg-t" x="392" y="280">Open table formats on object storage</text><text class="dg-s" x="392" y="296">Iceberg · Hudi · Delta on S3 / GCS / HDFS · ACID · time travel · schema evolution</text></g>
+<g class="dg-node serve"><rect x="912" y="80" width="160" height="60" rx="10"/><text class="dg-t" x="924" y="110">SQL engines</text><text class="dg-s" x="924" y="126">Athena · Impala · BQ</text></g>
+<g class="dg-node serve"><rect x="912" y="176" width="160" height="60" rx="10"/><text class="dg-t" x="924" y="206">BI &amp; reports</text><text class="dg-s" x="924" y="222">dashboards · regulatory</text></g>
+<g class="dg-node serve"><rect x="912" y="272" width="160" height="60" rx="10"/><text class="dg-t" x="924" y="302">ML &amp; AI</text><text class="dg-s" x="924" y="318">scoring · RAG</text></g>
+<g class="dg-node ops"><rect x="30" y="414" width="146" height="76" rx="10"/><text class="dg-t" x="42" y="444">Table registry</text><text class="dg-s" x="42" y="460">config as code</text><text class="dg-s" x="42" y="476">keys · SLAs · PII</text></g>
+<g class="dg-node ops"><rect x="190" y="414" width="146" height="76" rx="10"/><text class="dg-t" x="202" y="444">Orchestration</text><text class="dg-s" x="202" y="460">Airflow · Composer</text><text class="dg-s" x="202" y="476">generated DAGs</text></g>
+<g class="dg-node ops"><rect x="350" y="414" width="146" height="76" rx="10"/><text class="dg-t" x="362" y="444">Maintenance</text><text class="dg-s" x="362" y="460">compaction</text><text class="dg-s" x="362" y="476">snapshot expiry</text></g>
+<g class="dg-node ops"><rect x="510" y="414" width="146" height="76" rx="10"/><text class="dg-t" x="522" y="444">Observability</text><text class="dg-s" x="522" y="460">freshness · lag</text><text class="dg-s" x="522" y="476">cost per table</text></g>
+<g class="dg-node gov"><rect x="696" y="414" width="120" height="76" rx="10"/><text class="dg-t" x="708" y="444">Catalog</text><text class="dg-s" x="708" y="460">Glue · HMS</text><text class="dg-s" x="708" y="476">Unity Catalog</text></g>
+<g class="dg-node gov"><rect x="824" y="414" width="120" height="76" rx="10"/><text class="dg-t" x="836" y="444">Lineage &amp; tags</text><text class="dg-s" x="836" y="460">Atlas · PII</text><text class="dg-s" x="836" y="476">propagation</text></g>
+<g class="dg-node gov"><rect x="952" y="414" width="120" height="76" rx="10"/><text class="dg-t" x="964" y="444">Access policy</text><text class="dg-s" x="964" y="460">tag-based grants</text><text class="dg-s" x="964" y="476">column masking</text></g>
+<g class="dg-node warn solid"><rect x="528" y="116.0" width="22" height="22" rx="4" transform="rotate(45 539 127.0)"/></g>
+<text class="dg-t" x="539" y="131.0" text-anchor="middle">✓</text>
+<rect class="dg-label-bg" x="501" y="195" width="76" height="16" rx="4"/><text class="dg-label" x="539" y="207" text-anchor="middle">recon gate</text>
+<g class="dg-node warn solid"><rect x="706" y="116.0" width="22" height="22" rx="4" transform="rotate(45 717 127.0)"/></g>
+<text class="dg-t" x="717" y="131.0" text-anchor="middle">✓</text>
+<rect class="dg-label-bg" x="682.2" y="195" width="69.6" height="16" rx="4"/><text class="dg-label" x="717" y="207" text-anchor="middle">test gate</text>
+<rect class="dg-label-bg" x="391.4" y="351" width="63.2" height="16" rx="4"/><text class="dg-label" x="423" y="363" text-anchor="middle">compacts</text>
+<rect class="dg-label-bg" x="551.4" y="351" width="63.2" height="16" rx="4"/><text class="dg-label" x="583" y="363" text-anchor="middle">measures</text>
+<rect class="dg-label-bg" x="244.2" y="351" width="37.6" height="16" rx="4"/><text class="dg-label" x="263" y="363" text-anchor="middle">runs</text>
+<rect class="dg-label-bg" x="865.2" y="351" width="37.6" height="16" rx="4"/><text class="dg-label" x="884" y="363" text-anchor="middle">tags</text>
+<rect class="dg-label-bg" x="980.4" y="351" width="63.2" height="16" rx="4"/><text class="dg-label" x="1012" y="363" text-anchor="middle">enforces</text>
+</svg>
+<!--/DG:blueprint-->
+            </div>
+            <figcaption>
+              <span><b>Figure 1.</b> Reference lakehouse. Gates between layers block promotion until checks pass.</span>
+              <span class="dg-legend">
+                <span style="--c: var(--dg-ingest)"><i></i>Ingest</span>
+                <span style="--c: var(--dg-bronze)"><i></i>Bronze</span>
+                <span style="--c: var(--dg-silver)"><i></i>Silver</span>
+                <span style="--c: var(--dg-gold)"><i></i>Gold</span>
+                <span style="--c: var(--dg-serve)"><i></i>Serve</span>
+                <span style="--c: var(--dg-ops)"><i></i>Control plane</span>
+                <span style="--c: var(--dg-gov)"><i></i>Governance</span>
+              </span>
+            </figcaption>
+          </figure>
+
+          <div class="results-table-wrap animate-in" style="margin-top: 24px;">
+            <table class="results-table">
+              <thead><tr><th>Layer</th><th>SBI Funds (on-prem)</th><th>Kotak MF (AWS)</th><th>Definity (GCP)</th><th>4G-Capital (Databricks)</th></tr></thead>
+              <tbody>
+                <tr><td>Ingest</td><td>NiFi + Spark JDBC</td><td>Oracle GoldenGate CDC</td><td>Spark-Scala, Scalaxb</td><td>PySpark batch + incremental</td></tr>
+                <tr><td>Storage / format</td><td>HDFS, Hive tables</td><td>S3, Iceberg + Hudi</td><td>GCS, BigQuery</td><td>Delta Lake</td></tr>
+                <tr><td>Transform</td><td>dbt (Spark, Impala)</td><td>PySpark on EMR / Glue</td><td>Databricks, BigQuery SQL</td><td>Databricks notebooks + jobs</td></tr>
+                <tr><td>Orchestration</td><td>Airflow</td><td>Registry-generated jobs</td><td>Cloud Composer</td><td>Databricks Workflows</td></tr>
+                <tr><td>Governance</td><td>Apache Atlas</td><td>Lake Formation</td><td>BigQuery IAM</td><td>Unity Catalog</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <!-- VERIFY: SBI storage format (Hive vs Iceberg on CDP), Kotak orchestrator, Definity governance column -->
+        </div>
+      </section>
+
+      <!-- Principles -->
+      <section class="section section-alt" id="principles">
+        <div class="container">
+          <div class="section-header animate-in">
+            <span class="section-tag">Principles</span>
+            <h2>Seven rules I design by</h2>
+          </div>
+          <div class="principles seven">
+            <div class="principle animate-in">
+              <span class="p-num">01</span>
+              <h3>Keep the raw change immutable. Derive everything else.</h3>
+              <p>If bronze is an append-only record of what the source said, every downstream table can be rebuilt. Without that, recovery depends on luck and snapshot retention.</p>
+              <span class="p-where">Applied: Kotak CDC lakehouse</span>
+            </div>
+            <div class="principle animate-in" style="--delay: 0.05s">
+              <span class="p-num">02</span>
+              <h3>Reconcile before you model.</h3>
+              <p>A beautiful star schema on top of unreconciled data is a liability. Counts, checksums and row-level diffs gate promotion from bronze to silver.</p>
+              <span class="p-where">Applied: SBI Funds lakehouse</span>
+            </div>
+            <div class="principle animate-in" style="--delay: 0.1s">
+              <span class="p-num">03</span>
+              <h3>Onboarding a table is a config change, not a project.</h3>
+              <p>Pipelines that share a lifecycle should share code. A registry of keys, formats, SLAs and PII columns generates the merge logic, DAGs, checks and access tags.</p>
+              <span class="p-where">Applied: Kotak, SBI ingestion frameworks</span>
+            </div>
+            <div class="principle animate-in" style="--delay: 0.15s">
+              <span class="p-num">04</span>
+              <h3>Governance is metadata, not a review at the end.</h3>
+              <p>Classify PII when data lands, propagate tags through lineage, and grant access by tag. New tables are protected before anyone queries them.</p>
+              <span class="p-where">Applied: Atlas at SBI, Lake Formation at Kotak</span>
+            </div>
+            <div class="principle animate-in" style="--delay: 0.2s">
+              <span class="p-num">05</span>
+              <h3>Pick formats per workload, and write down why.</h3>
+              <p>Hudi, Iceberg and Delta each win somewhere. The decision should be explicit, recorded, and revisited when the ecosystem moves.</p>
+              <span class="p-where">Applied: Hudi + Iceberg at Kotak</span>
+            </div>
+            <div class="principle animate-in" style="--delay: 0.25s">
+              <span class="p-num">06</span>
+              <h3>Optimise the bill, not just the runtime.</h3>
+              <p>Small files, a single shuffle setting for every table, and full rewrites cost more than slow code. Measure per table, fix the pattern, then right-size compute.</p>
+              <span class="p-where">Applied: −33% compute at Kotak</span>
+            </div>
+            <div class="principle animate-in" style="--delay: 0.3s">
+              <span class="p-num">07</span>
+              <h3>Migrations are proven by data diffs, not code reviews.</h3>
+              <p>Translated code, whether written by a person or an LLM, is done when its output matches the legacy system on real data, not when it compiles.</p>
+              <span class="p-where">Applied: Definity, Kotak, SBI migrations</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Case studies -->
+      <section class="section" id="case-studies">
+        <div class="container">
+          <div class="section-header animate-in">
+            <span class="section-tag">Case studies</span>
+            <h2>Systems I've designed and built</h2>
+          </div>
+          <div class="cs-grid">
+            <a class="cs-card animate-in" href="case-studies/kotak-cdc-lakehouse.html">
+              <span class="cs-card-kicker">Kotak Mutual Fund · CDC · AWS</span>
+              <h3>An idempotent CDC lakehouse that ingests 8TB+ a day from Oracle</h3>
+              <p>GoldenGate log-based capture, an immutable change log, SCN-ordered merges into Iceberg and Hudi, and governance by tag.</p>
+              <div class="flow-strip"><span class="source">Oracle</span><b>→</b><span class="ingest">GoldenGate</span><b>→</b><span class="bronze">S3 bronze</span><b>→</b><span class="ingest">Spark</span><b>→</b><span class="silver">Iceberg / Hudi</span><b>→</b><span class="serve">Athena</span></div>
+              <div class="cs-card-metrics"><span><b>8TB+</b> / day</span><span><b>−33%</b> compute</span><span><b>−55%</b> deploy time</span></div>
+              <span class="cs-card-cta">Read the case study →</span>
+            </a>
+            <a class="cs-card animate-in" style="--delay: 0.05s" href="case-studies/sbi-lakehouse.html">
+              <span class="cs-card-kicker">SBI Funds · Greenfield · On-prem</span>
+              <h3>A greenfield lakehouse for India's largest mutual fund</h3>
+              <p>NiFi and Spark ingestion from three RDBMS families, a reconciliation gate, dbt dimensional models for Customer and Distributor 360, and Atlas lineage.</p>
+              <div class="flow-strip"><span class="source">Oracle · MSSQL · MariaDB</span><b>→</b><span class="ingest">NiFi + Spark</span><b>→</b><span class="bronze">HDFS</span><b>→</b><span class="gold">dbt marts</span><b>→</b><span class="serve">Impala</span></div>
+              <div class="cs-card-metrics"><span><b>40TB</b> onboarded</span><span><b>95%</b> recon accuracy</span><span><b>−90%</b> runtime</span></div>
+              <span class="cs-card-cta">Read the case study →</span>
+            </a>
+            <a class="cs-card animate-in" style="--delay: 0.1s" href="case-studies/definity-migration.html">
+              <span class="cs-card-kicker">Definity Financial · Migration · GCP</span>
+              <h3>Moving an insurer's Spark estate from Cloudera to GCP</h3>
+              <p>Spark-Scala ported to Databricks on GCP, typed XML ingestion with Scalaxb, Impala SQL translated to BigQuery, and IBM MQ consumers left untouched.</p>
+              <div class="flow-strip"><span class="source">XML · JSON</span><b>→</b><span class="ingest">Databricks</span><b>→</b><span class="silver">BigQuery</span><b>→</b><span class="serve">IBM MQ</span></div>
+              <div class="cs-card-metrics"><span><b>−80%</b> ingestion runtime</span><span><b>60%</b> faster SQL</span></div>
+              <span class="cs-card-cta">Read the case study →</span>
+            </a>
+            <a class="cs-card animate-in" style="--delay: 0.15s" href="case-studies/realtime-propensity.html">
+              <span class="cs-card-kicker">Zineone · Streaming · ML features</span>
+              <h3>Scoring purchase intent while the shopper is still on the site</h3>
+              <p>Kafka on MSK, Spark Streaming feature extraction for a LightGBM propensity model, and DMS CDC feeding the offline side.</p>
+              <div class="flow-strip"><span class="source">Events</span><b>→</b><span class="ingest">MSK</span><b>→</b><span class="ingest">Spark Streaming</span><b>→</b><span class="gold">Features</span><b>→</b><span class="serve">EPP scoring</span></div>
+              <div class="cs-card-metrics"><span><b>Real-time</b> features</span><span><b>CDC</b> via DMS</span></div>
+              <span class="cs-card-cta">Read the case study →</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Decision records -->
+      <section class="section section-alt" id="decisions">
+        <div class="container">
+          <div class="section-header animate-in">
+            <span class="section-tag">Decision records</span>
+            <h2>Decisions I'd defend in a design review</h2>
+            <p style="color: var(--text-secondary); margin-top: 12px; max-width: 760px; line-height: 1.75;">Short architecture decision records (ADRs): what we chose, what we didn't, and what it cost. "Revisit" means I'd decide differently with today's tooling.</p>
+          </div>
+          <div class="adr-list animate-in">
+            <details class="adr">
+              <summary><span class="adr-id">ADR-01</span><span class="adr-title">Log-based CDC over query-based incremental extracts</span><span class="adr-status">Accepted</span></summary>
+              <dl class="adr-body">
+                <dt>Context</dt><dd>Oracle sources with unreliable audit columns and hard deletes; production can't absorb extract load.</dd>
+                <dt>Decision</dt><dd>GoldenGate reads redo logs; every change, including deletes, arrives in commit order.</dd>
+                <dt>Rejected</dt><dd>JDBC watermark pulls (miss deletes, add load).</dd>
+                <dt>Cost</dt><dd>Extra operational surface (trails, supplemental logging). <a href="case-studies/kotak-cdc-lakehouse.html#decisions">Details →</a></dd>
+              </dl>
+            </details>
+            <details class="adr">
+              <summary><span class="adr-id">ADR-02</span><span class="adr-title">Immutable bronze change log, derived silver</span><span class="adr-status">Accepted</span></summary>
+              <dl class="adr-body">
+                <dt>Context</dt><dd>Merging straight into current state loses the only copy of a change when something goes wrong.</dd>
+                <dt>Decision</dt><dd>Append raw changes first; silver and gold are always rebuildable from bronze.</dd>
+                <dt>Rejected</dt><dd>Merge-on-arrival plus time travel for recovery.</dd>
+                <dt>Cost</dt><dd>Storage, mitigated by lifecycle tiering.</dd>
+              </dl>
+            </details>
+            <details class="adr">
+              <summary><span class="adr-id">ADR-03</span><span class="adr-title">Hudi MoR for high-churn tables, Iceberg for analytic tables</span><span class="adr-status revisit">Revisit</span></summary>
+              <dl class="adr-body">
+                <dt>Context</dt><dd>A few tables take most updates; most are read-heavy through Athena.</dd>
+                <dt>Decision</dt><dd>Hudi Merge-on-Read where write amplification hurts; Iceberg where reads and engine support matter.</dd>
+                <dt>Rejected</dt><dd>One Copy-on-Write format everywhere.</dd>
+                <dt>Revisit</dt><dd>Iceberg's merge-on-read deletes are mature now. Today I'd standardise on one format and one maintenance playbook.</dd>
+              </dl>
+            </details>
+            <details class="adr">
+              <summary><span class="adr-id">ADR-04</span><span class="adr-title">Reconciliation as a promotion gate, not a report</span><span class="adr-status">Accepted</span></summary>
+              <dl class="adr-body">
+                <dt>Context</dt><dd>Regulatory reporting (SEBI) can't be built on data nobody has verified against source.</dd>
+                <dt>Decision</dt><dd>Row counts, aggregate checksums and keyed row hashes must pass before bronze is promoted to silver; known exceptions are documented, not ignored.</dd>
+                <dt>Rejected</dt><dd>After-the-fact reconciliation dashboards.</dd>
+                <dt>Cost</dt><dd>Slower first loads; extra compute per run. <a href="case-studies/sbi-lakehouse.html">Details →</a></dd>
+              </dl>
+            </details>
+            <details class="adr">
+              <summary><span class="adr-id">ADR-05</span><span class="adr-title">Star schema as the source of truth, One Big Table for serving</span><span class="adr-status">Accepted</span></summary>
+              <dl class="adr-body">
+                <dt>Context</dt><dd>Customer 360 and Distributor 360 dashboards needed fast, simple queries on Impala; analysts needed conformed, reusable dimensions.</dd>
+                <dt>Decision</dt><dd>Model facts and dimensions in dbt; derive denormalised OBTs from them for the serving layer.</dd>
+                <dt>Rejected</dt><dd>OBT-only (duplicated logic, drift) or star-only (join-heavy dashboards).</dd>
+                <dt>Cost</dt><dd>Two layers to keep in sync, handled by dbt dependencies and tests.</dd>
+              </dl>
+            </details>
+            <details class="adr">
+              <summary><span class="adr-id">ADR-06</span><span class="adr-title">Typed XML parsing with generated classes over schema inference</span><span class="adr-status">Accepted</span></summary>
+              <dl class="adr-body">
+                <dt>Context</dt><dd>Deeply nested, versioned XML feeds into BigQuery.</dd>
+                <dt>Decision</dt><dd>Generate Scala case classes from XSDs with Scalaxb and parse into typed Datasets.</dd>
+                <dt>Rejected</dt><dd>Runtime schema inference (an extra pass over the data, fragile across versions).</dd>
+                <dt>Cost</dt><dd>Regenerate classes when the XSD changes. <a href="case-studies/definity-migration.html">Details →</a></dd>
+              </dl>
+            </details>
+            <details class="adr">
+              <summary><span class="adr-id">ADR-07</span><span class="adr-title">LLM-assisted code conversion, validated by data diffs</span><span class="adr-status">Accepted</span></summary>
+              <dl class="adr-body">
+                <dt>Context</dt><dd>Large volumes of legacy SQL and scripts to move to new engines.</dd>
+                <dt>Decision</dt><dd>Use LLMs to draft translations, but accept them only after static checks and output comparison against the legacy system.</dd>
+                <dt>Rejected</dt><dd>Fully manual rewrite (slow), or trusting generated code on review alone (risky).</dd>
+                <dt>Cost</dt><dd>Building the diff harness up front. <a href="frameworks.html#ai-migration">Details →</a></dd>
+              </dl>
+            </details>
+            <details class="adr">
+              <summary><span class="adr-id">ADR-08</span><span class="adr-title">At-least-once streaming with idempotent consumers</span><span class="adr-status revisit">Revisit</span></summary>
+              <dl class="adr-body">
+                <dt>Context</dt><dd>Real-time feature extraction from Kafka for propensity scoring.</dd>
+                <dt>Decision</dt><dd>Commit offsets after output is written; make scoring idempotent per session (a newer offset always wins).</dd>
+                <dt>Rejected</dt><dd>Exactly-once end to end (more complex, and not needed for scoring).</dd>
+                <dt>Revisit</dt><dd>Today I'd use Structured Streaming or Flink with a schema registry and an online feature store. <a href="case-studies/realtime-propensity.html">Details →</a></dd>
+              </dl>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- Frameworks teaser -->
+      <section class="section" id="frameworks">
+        <div class="container">
+          <div class="section-header animate-in">
+            <span class="section-tag">Frameworks</span>
+            <h2>Reusable frameworks I've built</h2>
+            <p style="color: var(--text-secondary); margin-top: 12px; max-width: 760px; line-height: 1.75;">A lead engineer's leverage comes from what the team stops having to write. These frameworks carried most of the pipelines on the projects above.</p>
+          </div>
+          <div class="knowledge-grid">
+            <a class="knowledge-card animate-in" href="frameworks.html#ingestion"><span class="knowledge-type">Kotak · SBI</span><h3>Metadata-driven ingestion</h3><p>A registry of tables generates extract, merge, DAG, reconciliation and access-tag code. Plug-in extractors and writers.</p></a>
+            <a class="knowledge-card animate-in" style="--delay: 0.05s" href="frameworks.html#reconciliation"><span class="knowledge-type">SBI</span><h3>Reconciliation framework</h3><p>Counts, aggregate checksums and keyed row hashes, written to an audit table and used as a promotion gate.</p></a>
+            <a class="knowledge-card animate-in" style="--delay: 0.1s" href="frameworks.html#validation"><span class="knowledge-type">Scotts · Definity · Aflac</span><h3>Validation &amp; testing</h3><p>Business rules as config with warn/fail severity, a PySpark evaluator, and daily validation reports.</p></a>
+            <a class="knowledge-card animate-in" style="--delay: 0.15s" href="frameworks.html#airflow-operators"><span class="knowledge-type">Scotts-Miracle Gro</span><h3>Airflow operators for EMR &amp; EKS</h3><p>One operator interface for two compute backends, with idempotent submits, standard logging and clean cancellation.</p></a>
+            <a class="knowledge-card animate-in" style="--delay: 0.2s" href="frameworks.html#iceberg-health"><span class="knowledge-type">Scotts-Miracle Gro</span><h3>Iceberg table health</h3><p>File counts, file sizes and partition skew from Iceberg metadata tables, with thresholds that trigger compaction.</p></a>
+            <a class="knowledge-card animate-in" style="--delay: 0.25s" href="frameworks.html#ai-migration"><span class="knowledge-type">Kotak · SBI</span><h3>AI-assisted migration toolkit</h3><p>LLM-drafted translations that only ship after static checks and data diffs against the legacy system.</p></a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Leadership -->
+      <section class="section section-alt" id="leadership">
+        <div class="container">
+          <div class="section-header animate-in">
+            <span class="section-tag">Leadership</span>
+            <h2>How I lead engineering work</h2>
+          </div>
+          <div class="principles four">
+            <div class="principle animate-in">
+              <span class="p-num">Design</span>
+              <h3>Write it down before building it</h3>
+              <p>Short design docs and decision records for anything that's hard to reverse: table formats, ingestion patterns, data models. Reviewed with the team and, where it affects them, with client architects.</p>
+            </div>
+            <div class="principle animate-in" style="--delay: 0.05s">
+              <span class="p-num">Standards</span>
+              <h3>Make the right way the easy way</h3>
+              <p>Frameworks, templates and review checklists, so a new engineer's first pipeline already has reconciliation, logging and access tags.</p>
+            </div>
+            <div class="principle animate-in" style="--delay: 0.1s">
+              <span class="p-num">Ownership</span>
+              <h3>Clear owners, shared on-call knowledge</h3>
+              <p>On the SBI platform I led a team of four. Each engineer owned a slice of the platform end to end, with runbooks so anyone could support any part of it.</p>
+            </div>
+            <div class="principle animate-in" style="--delay: 0.15s">
+              <span class="p-num">Stakeholders</span>
+              <h3>Learn the business, not just the schema</h3>
+              <p>Mutual funds, PMS and AIF; SEBI reporting; insurance policy data. Data products are only right if they match how the business counts things.</p>
+            </div>
+          </div>
+          <!-- VERIFY: design-doc / ADR practice, ownership split and runbooks at SBI -->
+          <div class="section-cta animate-in">
+            <a class="btn" href="frameworks.html">Explore the frameworks →</a>
+            <a class="btn btn-secondary" href="../index.html#contact" style="margin-left: 8px;">Get in touch</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>© 2026 Aditya Shashank Chavan. Built with care.</p>
+        <div class="footer-links">
+          <a href="experience.html">Experience</a>
+          <a href="projects.html">Projects</a>
+          <a href="frameworks.html">Frameworks</a>
+          <a href="../knowledge/index.html">Knowledge Base</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="../js/main.js"></script>
+    <script src="../js/case-study.js"></script>
+  </body>
+</html>

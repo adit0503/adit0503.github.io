@@ -11,6 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="../../css/styles.css" />
     <link rel="stylesheet" href="../../css/knowledge.css" />
+    <link rel="stylesheet" href="../../css/architecture.css" />
     <noscript><style>.animate-in{opacity:1!important;transform:none!important;}</style></noscript>
     <script>(function(){var t=localStorage.getItem('theme')||(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);})();</script>
   </head>
@@ -22,6 +23,7 @@
           <a href="../../index.html">Home</a>
           <a href="../../pages/experience.html">Experience</a>
           <a href="../../pages/projects.html">Projects</a>
+          <a href="../../pages/architecture.html">Architecture</a>
           <a href="../../pages/skills.html">Skills</a>
           <a class="active" href="../index.html">Knowledge Base</a>
         </nav>
@@ -76,6 +78,8 @@
         </nav>
 
         <div class="article-content">
+          <div class="applied"><span class="applied-k">In production</span><p>I ran Iceberg in production on S3 for Kotak Mutual Fund (SCN-ordered CDC merges, bin-pack compaction) and on EMR/EKS for Scotts-Miracle Gro. <a href="../../pages/case-studies/kotak-cdc-lakehouse.html">Read the Kotak case study →</a></p></div>
+
           <h2 id="what-iceberg-solves">What Iceberg Solves</h2>
 
           <p>The Hive table format was designed for a simpler era — append-only data on HDFS. As data lakes scaled to petabytes with thousands of partitions, its limitations became painful:</p>

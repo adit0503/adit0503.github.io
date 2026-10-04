@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Frameworks I've Built — Aditya Shashank Chavan</title>
+    <meta name="description" content="Reusable data engineering frameworks I designed and built: metadata-driven ingestion, reconciliation, data validation, custom Airflow operators for EMR and EKS, Iceberg table health monitoring, AI-assisted migration, and typed XML ingestion." />
+    <link rel="canonical" href="https://adit0503.github.io/pages/frameworks.html" />
+    <meta property="og:title" content="Frameworks I've Built — Aditya Shashank Chavan" />
+    <meta property="og:description" content="Ingestion, reconciliation, validation, orchestration, table health and migration frameworks: what each one is, where it ran, how it is designed, and what it made possible." />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://adit0503.github.io/pages/frameworks.html" />
+    <meta property="og:image" content="https://adit0503.github.io/img/og-card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../css/styles.css" />
+    <link rel="stylesheet" href="../css/knowledge.css" />
+    <link rel="stylesheet" href="../css/architecture.css" />
+    <noscript><style>.animate-in{opacity:1!important;transform:none!important;}</style></noscript>
+    <script>(function(){var t=localStorage.getItem('theme')||(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);})();</script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="../index.html" class="logo">AC</a>
+        <nav class="top-nav" id="main-nav">
+          <a href="../index.html">Home</a>
+          <a href="experience.html">Experience</a>
+          <a href="projects.html">Projects</a>
+          <a class="active" href="architecture.html">Architecture</a>
+          <a href="skills.html">Skills</a>
+          <a href="education.html">Education</a>
+          <a href="../knowledge/index.html">Knowledge Base</a>
+        </nav>
+        <div class="header-actions">
+          <button class="theme-toggle" id="theme-toggle" aria-label="Toggle theme">
+            <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+          </button>
+          <a class="btn btn-sm" href="mailto:adit0503@gmail.com?subject=Resume%20request&amp;body=Hi%20Aditya%2C%0A%0AI%20came%20across%20your%20portfolio%20and%20would%20like%20a%20copy%20of%20your%20resume.%0A%0AName%3A%0ACompany%3A%0ARole%20I%27m%20hiring%20for%3A%0A%0AThanks%2C">Request Resume</a>
+          <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+            <span></span><span></span><span></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="cs-hero">
+        <div class="container">
+          <nav class="cs-crumbs" aria-label="Breadcrumb">
+            <a href="architecture.html">Architecture</a><span>/</span><span>Frameworks</span>
+          </nav>
+          <h1 class="animate-in">Frameworks I've built</h1>
+          <p class="cs-lede animate-in" style="--delay: 0.1s">A pipeline solves one problem once. A framework solves a class of problems for every engineer on the team. As a lead, most of my leverage comes from the second kind: shared code that makes the correct way to ingest, check, schedule or migrate data also the easiest way.</p>
+          <p class="cs-lede animate-in" style="--delay: 0.12s; margin-top: 12px">Each block below covers what the framework is, where it ran, how it is designed, the choices behind it, and what it made possible. Code is simplified and table names are illustrative.</p>
+
+          <nav class="cs-toc" aria-label="On this page">
+            <a href="#ingestion">Ingestion</a>
+            <a href="#reconciliation">Reconciliation</a>
+            <a href="#validation">Validation</a>
+            <a href="#airflow-operators">Airflow operators</a>
+            <a href="#iceberg-health">Iceberg health</a>
+            <a href="#ai-migration">AI-assisted migration</a>
+            <a href="#xml-ingestion">Typed XML ingestion</a>
+          </nav>
+        </div>
+      </section>
+
+      <div class="cs-body">
+
+        <!-- 1. Ingestion -->
+        <section class="fw" id="ingestion">
+          <div class="fw-head">
+            <h2>Metadata-driven ingestion framework</h2>
+            <span class="fw-used">Kotak Mutual Fund · SBI Funds Management</span>
+          </div>
+          <p>One codebase ingests every table. Each source table is a registry entry, not a pipeline. The entry says where the data comes from, how to read it, where it goes and in which format. The framework turns that into extract, transform, write and post-write steps, and generates the Airflow DAG that runs them.</p>
+          <p>At Kotak Mutual Fund it lands 8TB+ of Oracle GoldenGate change data a day into Apache Iceberg and Hudi tables on S3, on EMR and Glue. At SBI Funds the same design ran on Cloudera with NiFi and Spark across Oracle, SQL Server and MariaDB sources, for a 40TB lakehouse.</p>
+
+          <figure class="diagram">
+            <div class="diagram-scroll">
+<!--DG:fw-ingest-->
+<svg viewBox="0 0 1040 412" role="img" aria-labelledby="fw-ingest-title fw-ingest-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="fw-ingest-title">Metadata-driven ingestion framework</title>
+<desc id="fw-ingest-desc">A schema-validated table registry generates an Airflow DAG. Each task runs the planner for one table, which picks an extractor plugin (GoldenGate CDC files, JDBC, NiFi landing or files), applies standard transform steps and an optional custom hook, and hands the result to a writer plugin (Iceberg, Hudi, Delta or Hive). After the write, hooks run reconciliation, write the audit log, apply catalog tags and schedule table maintenance.</desc>
+<defs><marker id="fw-ingest-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead"/></marker><marker id="fw-ingest-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead soft"/></marker><marker id="fw-ingest-gov" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead gov"/></marker><marker id="fw-ingest-ops" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead ops"/></marker><marker id="fw-ingest-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead warn"/></marker></defs>
+<g class="dg-zone ops"><rect x="16" y="16" width="180" height="380" rx="14"/><text class="dg-k" x="30" y="38">Control</text></g>
+<g class="dg-zone ingest"><rect x="216" y="16" width="180" height="380" rx="14"/><text class="dg-k" x="230" y="38">Extractors</text></g>
+<g class="dg-zone "><rect x="416" y="16" width="180" height="380" rx="14"/><text class="dg-k" x="430" y="38">Transform</text></g>
+<g class="dg-zone serve"><rect x="616" y="16" width="180" height="380" rx="14"/><text class="dg-k" x="630" y="38">Writers</text></g>
+<g class="dg-zone gov"><rect x="816" y="16" width="208" height="380" rx="14"/><text class="dg-k" x="830" y="38">After-write hooks</text></g>
+<path class="dg-flow ops anim" d="M 106 140 L 106 170" marker-end="url(#fw-ingest-ops)"/>
+<path class="dg-flow ops anim" d="M 106 244 L 106 274" marker-end="url(#fw-ingest-ops)"/>
+<path class="dg-flow anim" d="M 184 319 L 206 319 L 206 203 L 226 203" marker-end="url(#fw-ingest-main)"/>
+<path class="dg-flow anim" d="M 396 203 L 426 203" marker-end="url(#fw-ingest-main)"/>
+<path class="dg-flow soft" d="M 506 156 L 506 222" marker-end="url(#fw-ingest-soft)"/>
+<path class="dg-flow anim" d="M 596 203 L 626 203" marker-end="url(#fw-ingest-main)"/>
+<path class="dg-flow anim" d="M 796 203 L 826 203" marker-end="url(#fw-ingest-main)"/>
+<g class="dg-node ops"><rect x="28" y="50" width="156" height="90" rx="10"/><text class="dg-k" x="40" y="74">Config</text><text class="dg-t" x="40" y="94">Table registry</text><text class="dg-s" x="40" y="110">YAML · 1 per table</text><text class="dg-s" x="40" y="126">schema-validated</text></g>
+<g class="dg-node ops"><rect x="28" y="170" width="156" height="74" rx="10"/><text class="dg-k" x="40" y="194">Generated</text><text class="dg-t" x="40" y="214">Airflow DAG</text><text class="dg-s" x="40" y="230">task group per table</text></g>
+<g class="dg-node ops"><rect x="28" y="274" width="156" height="90" rx="10"/><text class="dg-k" x="40" y="298">Per run</text><text class="dg-t" x="40" y="318">Planner</text><text class="dg-s" x="40" y="334">resolve plugins</text><text class="dg-s" x="40" y="350">read watermark</text></g>
+<g class="dg-node ingest"><rect x="228" y="50" width="156" height="60" rx="10"/><text class="dg-t" x="240" y="80">GoldenGate CDC</text><text class="dg-s" x="240" y="96">trail files on S3</text></g>
+<g class="dg-node ingest"><rect x="228" y="132" width="156" height="60" rx="10"/><text class="dg-t" x="240" y="162">JDBC pull</text><text class="dg-s" x="240" y="178">watermark column</text></g>
+<g class="dg-node ingest"><rect x="228" y="214" width="156" height="60" rx="10"/><text class="dg-t" x="240" y="244">NiFi landing</text><text class="dg-s" x="240" y="260">flows to HDFS</text></g>
+<g class="dg-node ingest"><rect x="228" y="296" width="156" height="60" rx="10"/><text class="dg-t" x="240" y="326">Files</text><text class="dg-s" x="240" y="342">CSV · JSON · XML</text></g>
+<g class="dg-node silver"><rect x="428" y="50" width="156" height="106" rx="10"/><text class="dg-k" x="440" y="74">Always</text><text class="dg-t" x="440" y="94">Standard steps</text><text class="dg-s" x="440" y="110">cast · rename</text><text class="dg-s" x="440" y="126">dedupe on key</text><text class="dg-s" x="440" y="142">audit columns</text></g>
+<g class="dg-node silver"><rect x="428" y="222" width="156" height="90" rx="10"/><text class="dg-k" x="440" y="246">Optional</text><text class="dg-t" x="440" y="266">Custom transform</text><text class="dg-s" x="440" y="282">per-table Python</text><text class="dg-s" x="440" y="298">DataFrame in / out</text></g>
+<g class="dg-node serve"><rect x="628" y="50" width="156" height="60" rx="10"/><text class="dg-t" x="640" y="80">Iceberg</text><text class="dg-s dg-m" x="640" y="96">MERGE INTO</text></g>
+<g class="dg-node serve"><rect x="628" y="132" width="156" height="60" rx="10"/><text class="dg-t" x="640" y="162">Hudi</text><text class="dg-s" x="640" y="178">upsert · precombine</text></g>
+<g class="dg-node serve"><rect x="628" y="214" width="156" height="60" rx="10"/><text class="dg-t" x="640" y="244">Delta</text><text class="dg-s dg-m" x="640" y="260">MERGE INTO</text></g>
+<g class="dg-node serve"><rect x="628" y="296" width="156" height="60" rx="10"/><text class="dg-t" x="640" y="326">Hive</text><text class="dg-s" x="640" y="342">partition overwrite</text></g>
+<g class="dg-node gov"><rect x="828" y="50" width="184" height="60" rx="10"/><text class="dg-t" x="840" y="80">Reconciliation</text><text class="dg-s" x="840" y="96">L1–L3 checks</text></g>
+<g class="dg-node gov"><rect x="828" y="132" width="184" height="60" rx="10"/><text class="dg-t" x="840" y="162">Audit log</text><text class="dg-s" x="840" y="178">run · rows · status</text></g>
+<g class="dg-node gov"><rect x="828" y="214" width="184" height="60" rx="10"/><text class="dg-t" x="840" y="244">Catalog tags</text><text class="dg-s" x="840" y="260">Lake Formation · Atlas</text></g>
+<g class="dg-node gov"><rect x="828" y="296" width="184" height="60" rx="10"/><text class="dg-t" x="840" y="326">Maintenance</text><text class="dg-s" x="840" y="342">compaction · expiry</text></g>
+<rect class="dg-label-bg" x="71.2" y="147" width="69.6" height="16" rx="4"/><text class="dg-label" x="106" y="159" text-anchor="middle">generates</text>
+<rect class="dg-label-bg" x="87.2" y="251" width="37.6" height="16" rx="4"/><text class="dg-label" x="106" y="263" text-anchor="middle">runs</text>
+<rect class="dg-label-bg" x="248.8" y="365" width="114.4" height="16" rx="4"/><text class="dg-label" x="306" y="377" text-anchor="middle">chosen per table</text>
+<rect class="dg-label-bg" x="648.8" y="365" width="114.4" height="16" rx="4"/><text class="dg-label" x="706" y="377" text-anchor="middle">chosen per table</text>
+<rect class="dg-label-bg" x="875.6" y="365" width="88.8" height="16" rx="4"/><text class="dg-label" x="920" y="377" text-anchor="middle">run in order</text>
+</svg>
+<!--/DG:fw-ingest-->
+            </div>
+            <figcaption>
+              <span><b>Figure 1.</b> Registry in, tables out. Extractors and writers are plugins chosen per table.</span>
+              <span class="dg-legend">
+                <span style="--c: var(--dg-ops)"><i></i>Control</span>
+                <span style="--c: var(--dg-ingest)"><i></i>Extract</span>
+                <span style="--c: var(--dg-silver)"><i></i>Transform</span>
+                <span style="--c: var(--dg-serve)"><i></i>Write</span>
+                <span style="--c: var(--dg-gov)"><i></i>Hooks</span>
+              </span>
+            </figcaption>
+          </figure>
+          <!-- VERIFY: which extractor and writer plugins existed in each deployment (Delta writer in particular), and whether Atlas tagging was a framework hook at SBI -->
+
+          <div class="code-block">
+            <div class="code-block-header"><span>framework/core.py · interface sketch</span></div>
+            <pre><code>from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from pyspark.sql import DataFrame, SparkSession
+
+
+@dataclass(frozen=True)
+class TableSpec:                      # one validated registry entry
+    name: str
+    source: dict                      # {"type": "jdbc", "object": ..., "watermark_col": ...}
+    target: dict                      # {"format": "iceberg", "table": ..., "partition_by": [...]}
+    primary_key: list[str]
+    transform: str | None = None      # dotted path to an optional custom hook
+
+
+@dataclass
+class Batch:
+    df: DataFrame
+    high_watermark: str | None        # committed only after a successful write
+
+
+class Extractor(ABC):
+    @abstractmethod
+    def read(self, spark: SparkSession, spec: TableSpec, since: str | None) -&gt; Batch:
+        """Rows changed after `since`. None means full load."""
+
+
+class Writer(ABC):
+    @abstractmethod
+    def write(self, batch: Batch, spec: TableSpec, run_id: str) -&gt; int:
+        """Write so that repeating the same run_id changes nothing. Return rows written."""
+
+
+EXTRACTORS: dict[str, type[Extractor]] = {}   # "goldengate", "jdbc", "nifi", "files"
+WRITERS: dict[str, type[Writer]] = {}         # "iceberg", "hudi", "delta", "hive"
+
+
+def run_table(spark, spec: TableSpec, run_id: str, state, hooks) -&gt; None:
+    batch = EXTRACTORS[spec.source["type"]]().read(spark, spec, state.watermark(spec.name))
+    batch.df = standard_steps(batch.df, spec)            # cast, rename, dedupe, audit columns
+    if spec.transform:
+        batch.df = load_callable(spec.transform)(batch.df)   # escape hatch
+    rows = WRITERS[spec.target["format"]]().write(batch, spec, run_id)
+    for hook in hooks:                                   # recon, audit, tags, maintenance
+        hook.after_write(spec, run_id, rows)
+    state.commit(spec.name, run_id, batch.high_watermark)</code></pre>
+          </div>
+
+          <div class="fw-cols">
+            <div>
+              <h4>Design choices</h4>
+              <ul>
+                <li><strong>Plugin interfaces.</strong> Two small abstract classes, <code>Extractor</code> and <code>Writer</code>. A new source or table format is one class and one registry key. The run loop never changes.</li>
+                <li><strong>Config validated with a schema.</strong> Registry entries are checked against a schema in CI, so a typo in a key or format fails the pull request instead of a scheduled run.</li><!-- VERIFY: how registry validation was implemented (JSON Schema, pydantic, custom) and that it ran in CI -->
+                <li><strong>An escape hatch, not more flags.</strong> Odd tables get a custom transform function (DataFrame in, DataFrame out). The config stays small and the odd logic is visible in code review.</li>
+                <li><strong>Idempotent runs.</strong> Writers merge on the primary key or overwrite only the partitions they own. The watermark is committed last. A failed or repeated run is safe to re-run.</li>
+              </ul>
+            </div>
+            <div>
+              <h4>What it made possible</h4>
+              <ul>
+                <li><strong>Onboarding a table is a config change.</strong> One registry entry plus review, no new pipeline code.</li>
+                <li><strong>8TB+ a day at Kotak</strong> through one code path, so tuning and fixes apply to every table at once.</li>
+                <li><strong>Trust and governance by default.</strong> Every table gets reconciliation, an audit trail and access tags because the hooks always run.</li>
+                <li><strong>Reuse across clients.</strong> The same design moved from Cloudera (SBI) to AWS (Kotak) by swapping plugins, not rewriting the core.</li><!-- VERIFY: confirm the Kotak framework was derived from the SBI one rather than built fresh -->
+              </ul>
+            </div>
+          </div>
+          <a class="case-link" href="case-studies/kotak-cdc-lakehouse.html">Read the Kotak CDC lakehouse case study →</a>
+        </section>
+
+        <!-- 2. Reconciliation -->
+        <section class="fw" id="reconciliation">
+          <div class="fw-head">
+            <h2>Reconciliation framework</h2>
+            <span class="fw-used">SBI Funds Management</span>
+          </div>
+          <p>Before a batch is promoted from bronze to silver, the framework proves it matches the source. It checks at three levels, from cheap to expensive, and writes every result to an audit table. At SBI Funds it covered 5TB+ of ingested data at 95% reconciliation accuracy. The remaining differences were investigated and documented as known exceptions rather than hidden.</p>
+          <!-- VERIFY: how the 95% figure was defined (share of tables, rows or checks passing) and what the documented exceptions typically were -->
+
+          <figure class="diagram compact">
+            <div class="diagram-scroll">
+<!--DG:fw-recon-->
+<svg viewBox="0 0 760 268" role="img" aria-labelledby="fw-recon-title fw-recon-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="fw-recon-title">Three-level reconciliation</title>
+<desc id="fw-recon-desc">A source extract and the landed bronze table are compared at three levels: row counts, aggregate checksums per business date, and row-level hashes joined on the primary key. Every check writes to an audit table. If all checks pass, the batch is promoted from bronze to silver; if any fails, it is held and the exception is documented.</desc>
+<defs><marker id="fw-recon-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead"/></marker><marker id="fw-recon-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead soft"/></marker><marker id="fw-recon-gov" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead gov"/></marker><marker id="fw-recon-ops" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead ops"/></marker><marker id="fw-recon-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead warn"/></marker></defs>
+<path class="dg-flow anim" d="M 144 65 L 157 65"/>
+<path class="dg-flow anim" d="M 144 155 L 157 155"/>
+<path class="dg-flow anim" d="M 157 65 L 157 155"/>
+<path class="dg-flow anim" d="M 157 91 L 170 91" marker-end="url(#fw-recon-main)"/>
+<path class="dg-flow anim" d="M 294 91 L 318 91" marker-end="url(#fw-recon-main)"/>
+<path class="dg-flow anim" d="M 442 91 L 466 91" marker-end="url(#fw-recon-main)"/>
+<path class="dg-flow anim" d="M 590 91 L 603 91 L 603 53 L 616 53" marker-end="url(#fw-recon-main)"/>
+<path class="dg-flow warn" d="M 603 91 L 603 147 L 616 147" marker-end="url(#fw-recon-warn)"/>
+<path class="dg-flow soft" d="M 232 136 L 232 176" marker-end="url(#fw-recon-soft)"/>
+<path class="dg-flow soft" d="M 380 136 L 380 176" marker-end="url(#fw-recon-soft)"/>
+<path class="dg-flow soft" d="M 528 136 L 528 176" marker-end="url(#fw-recon-soft)"/>
+<g class="dg-node source"><rect x="16" y="28" width="128" height="74" rx="10"/><text class="dg-k" x="28" y="52">Source</text><text class="dg-t" x="28" y="72">Extract</text><text class="dg-s" x="28" y="88">as of cut-off</text></g>
+<g class="dg-node bronze"><rect x="16" y="118" width="128" height="74" rx="10"/><text class="dg-k" x="28" y="142">Lake</text><text class="dg-t" x="28" y="162">Bronze table</text><text class="dg-s" x="28" y="178">just landed</text></g>
+<g class="dg-node ingest"><rect x="170" y="46" width="124" height="90" rx="10"/><text class="dg-k" x="182" y="70">L1</text><text class="dg-t" x="182" y="90">Row counts</text><text class="dg-s" x="182" y="106">per table · date</text><text class="dg-s" x="182" y="122">cheap, always</text></g>
+<g class="dg-node ingest"><rect x="318" y="46" width="124" height="90" rx="10"/><text class="dg-k" x="330" y="70">L2 · per date</text><text class="dg-t" x="330" y="90">Checksums</text><text class="dg-s dg-m" x="330" y="106">sum(amount)</text><text class="dg-s dg-m" x="330" y="122">sum(units)</text></g>
+<g class="dg-node ingest"><rect x="466" y="46" width="124" height="90" rx="10"/><text class="dg-k" x="478" y="70">L3</text><text class="dg-t" x="478" y="90">Row hashes</text><text class="dg-s" x="478" y="106">md5 per row</text><text class="dg-s" x="478" y="122">join on key</text></g>
+<g class="dg-node serve"><rect x="616" y="16" width="128" height="74" rx="10"/><text class="dg-k" x="628" y="40">All pass</text><text class="dg-t" x="628" y="60">Promote</text><text class="dg-s" x="628" y="76">bronze → silver</text></g>
+<g class="dg-node warn"><rect x="616" y="110" width="128" height="74" rx="10"/><text class="dg-k" x="628" y="134">Any fail</text><text class="dg-t" x="628" y="154">Hold batch</text><text class="dg-s" x="628" y="170">exception logged</text></g>
+<g class="dg-node ops"><rect x="170" y="176" width="420" height="74" rx="10"/><text class="dg-k" x="182" y="200">Results</text><text class="dg-t" x="182" y="220">recon_audit table</text><text class="dg-s dg-m" x="182" y="236">table · date · level · expected · actual · status</text></g>
+</svg>
+<!--/DG:fw-recon-->
+            </div>
+            <figcaption><span><b>Figure 2.</b> Each level runs only if the previous one passed. All results go to the audit table.</span></figcaption>
+          </figure>
+
+          <p><strong>L1</strong> compares row counts per table and business date. <strong>L2</strong> compares sums of business measures (amounts, units) per business date, which catches truncated or mistyped values that counts miss. <strong>L3</strong> hashes every row on both sides and joins on the primary key, which tells you exactly which rows are missing, extra or different.</p>
+
+          <div class="code-block">
+            <div class="code-block-header"><span>l3_row_hash.sql · Spark SQL, generated per table from the registry</span></div>
+            <pre><code>WITH src AS (
+  SELECT folio_no, txn_id,
+         md5(concat_ws('|',
+             coalesce(CAST(txn_amount AS STRING), '∅'),
+             coalesce(CAST(units AS STRING), '∅'),
+             coalesce(scheme_code, '∅'))) AS row_hash
+  FROM   recon.src_folio_txn            -- source extract for the cut-off
+  WHERE  business_date = DATE '2024-03-28'
+),
+tgt AS (
+  SELECT folio_no, txn_id,
+         md5(concat_ws('|',
+             coalesce(CAST(txn_amount AS STRING), '∅'),
+             coalesce(CAST(units AS STRING), '∅'),
+             coalesce(scheme_code, '∅'))) AS row_hash
+  FROM   bronze.folio_txn
+  WHERE  business_date = DATE '2024-03-28'
+)
+SELECT coalesce(s.folio_no, t.folio_no) AS folio_no,
+       coalesce(s.txn_id,   t.txn_id)   AS txn_id,
+       CASE WHEN t.row_hash IS NULL THEN 'missing_in_target'
+            WHEN s.row_hash IS NULL THEN 'extra_in_target'
+            ELSE 'mismatch' END         AS issue
+FROM   src s
+FULL OUTER JOIN tgt t
+       ON s.folio_no = t.folio_no AND s.txn_id = t.txn_id
+WHERE  s.row_hash IS NULL OR t.row_hash IS NULL OR s.row_hash &lt;&gt; t.row_hash;</code></pre>
+          </div>
+
+          <div class="fw-cols">
+            <div>
+              <h4>Design choices</h4>
+              <ul>
+                <li><strong>Cheap checks first.</strong> Counts run on every batch. Row hashes cost a full scan of both sides, so they run when L1 and L2 pass or on a schedule for large tables.</li><!-- VERIFY: whether L3 ran on every batch or was sampled/scheduled for the largest tables -->
+                <li><strong>Hash both sides the same way.</strong> Both sides are hashed in Spark with the same casts. <code>concat_ws</code> skips NULLs, so each column is coalesced to a marker first; otherwise <code>('a', NULL)</code> and <code>(NULL, 'a')</code> hash the same.</li>
+                <li><strong>Results are data.</strong> Every check writes expected, actual and status to <code>recon_audit</code>, so trends and repeat offenders are queryable.</li>
+                <li><strong>A gate, not a report.</strong> Promotion to silver is blocked on failure. Accepted differences need a documented exception, not a silent override.</li>
+              </ul>
+            </div>
+            <div>
+              <h4>What it made possible</h4>
+              <ul>
+                <li><strong>5TB+ ingested at 95% reconciliation accuracy</strong> at SBI Funds, with the remaining differences documented as exceptions.</li>
+                <li><strong>Business sign-off on evidence.</strong> Teams could see the L2 totals match their own figures before using a table.</li>
+                <li><strong>Faster root cause.</strong> L3 output lists the exact keys at fault, so an investigation starts from rows, not guesses.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Validation -->
+        <section class="fw" id="validation">
+          <div class="fw-head">
+            <h2>Data validation &amp; testing framework</h2>
+            <span class="fw-used">Scotts-Miracle Gro · Definity Financial · Aflac</span>
+          </div>
+          <p>Reconciliation checks that data was copied correctly. Validation checks that the data itself is right. I built this three times, in a different shape for each client. At Scotts-Miracle Gro it was an automated PySpark testing framework that produced daily validation reports. At Definity Financial it was a standalone Spark SQL module for business-rule validation. At Aflac it ran the same checks across four deployed environments.</p>
+          <p>The common core: rules live in config, each rule has a severity, and an evaluator turns rules into a report table that people and the scheduler both read.</p>
+
+          <div class="code-block">
+            <div class="code-block-header"><span>rules/shipments.yaml · one file per table</span></div>
+            <pre><code>table: silver.shipments
+rules:
+  - { name: shipment_id_not_null, check: not_null, column: shipment_id, severity: fail }
+  - { name: shipment_id_unique, check: unique, columns: [shipment_id], severity: fail }
+  - { name: quantity_positive, check: expression, severity: warn,
+      expr: "quantity &gt; 0" }
+  - { name: delivered_after_shipped, check: expression, severity: warn,
+      expr: "delivered_at IS NULL OR delivered_at &gt;= shipped_at" }</code></pre>
+          </div>
+
+          <div class="code-block">
+            <div class="code-block-header"><span>validate.py · evaluator (simplified)</span></div>
+            <pre><code>from pyspark.sql import functions as F
+
+
+class ValidationFailed(Exception):
+    pass
+
+
+def failed_count(df, rule) -&gt; int:
+    kind = rule["check"]
+    if kind == "not_null":
+        return df.filter(F.col(rule["column"]).isNull()).count()
+    if kind == "unique":                 # number of keys that appear more than once
+        return df.groupBy(*rule["columns"]).count().filter("count &gt; 1").count()
+    if kind == "expression":             # NULL counts as a failure, not a pass
+        return df.filter(f"NOT coalesce(({rule['expr']}), false)").count()
+    raise ValueError(f"unknown check: {kind}")
+
+
+def evaluate(spark, df, rules, table, run_date):
+    df = df.cache()
+    rows = []
+    for r in rules:
+        bad = failed_count(df, r)
+        status = "pass" if bad == 0 else r["severity"]   # warn | fail
+        rows.append((run_date, table, r["name"], status, bad))
+    report = spark.createDataFrame(
+        rows, "run_date string, table_name string, rule string, status string, failed_rows long")
+    report.write.mode("append").saveAsTable("dq.validation_report")
+    failed = [r[2] for r in rows if r[3] == "fail"]
+    if failed:
+        raise ValidationFailed(f"{table}: {failed}")    # stops downstream tasks
+    return report</code></pre>
+          </div>
+
+          <div class="fw-cols">
+            <div>
+              <h4>Design choices</h4>
+              <ul>
+                <li><strong>Rules as config.</strong> Analysts and engineers add checks without touching the evaluator. New check types are the only code change.</li>
+                <li><strong>Severity decides behaviour.</strong> <code>fail</code> stops the pipeline. <code>warn</code> goes on the report and the run continues. This keeps strict checks strict without blocking on noise.</li>
+                <li><strong>NULL is a failure.</strong> A SQL predicate that evaluates to NULL is treated as failed, so rules can't pass by accident on missing data.</li>
+                <li><strong>Same rules, every environment.</strong> At Aflac the rule files were deployed with the code, so each of the four environments ran identical checks.</li><!-- VERIFY: how rules were promoted across Aflac's four environments -->
+              </ul>
+            </div>
+            <div>
+              <h4>What it made possible</h4>
+              <ul>
+                <li><strong>Daily validation reports</strong> at Scotts-Miracle Gro, generated automatically instead of by hand.</li>
+                <li><strong>Business rules owned as code</strong> at Definity, in a standalone module separate from the transformation jobs.</li>
+                <li><strong>Consistent quality across four environments</strong> at Aflac, so a defect found in one could be checked in all.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Airflow operators -->
+        <section class="fw" id="airflow-operators">
+          <div class="fw-head">
+            <h2>Custom Airflow operators for EMR and EKS</h2>
+            <span class="fw-used">Scotts-Miracle Gro</span>
+          </div>
+          <p>Spark ETL at Scotts-Miracle Gro ran on two kinds of compute: EMR clusters and Spark on EKS. I wrote custom Airflow operators so that DAG authors use one operator for both. The operator submits the job, waits for it, publishes the job id to XCom and cancels the job if the task is killed. The jobs themselves included Spark-Scala ingestion into Apache Iceberg tables queried through Athena.</p>
+
+          <div class="flow-strip" aria-label="Operator lifecycle">
+            <span class="ingest">render templates</span><b>→</b>
+            <span class="ingest">find or submit</span><b>→</b>
+            <span class="ingest">push job id to XCom</span><b>→</b>
+            <span class="ingest">poll</span><b>→</b>
+            <span class="serve">succeed</span><b>/</b>
+            <span class="gov">fail · cancel on kill</span>
+          </div>
+
+          <div class="code-block">
+            <div class="code-block-header"><span>operators/spark_job.py · simplified</span></div>
+            <pre><code>import time
+
+from airflow.exceptions import AirflowException
+from airflow.models import BaseOperator
+from airflow.providers.amazon.aws.hooks.emr import EmrHook
+
+
+class SparkJobOperator(BaseOperator):
+    """Run a Spark job on EMR or on EKS with one interface."""
+
+    template_fields = ("entrypoint", "args", "backend_conf")
+
+    def __init__(self, *, backend: str, entrypoint: str, args=None,
+                 backend_conf=None, poll_seconds: int = 30, **kwargs):
+        super().__init__(**kwargs)
+        self.backend, self.entrypoint = backend, entrypoint     # backend: "emr" | "eks"
+        self.args, self.backend_conf = args or [], backend_conf or {}
+        self.poll_seconds = poll_seconds
+        self._runner, self._job_id = None, None
+
+    def execute(self, context):
+        self._runner = BACKENDS[self.backend](**self.backend_conf)
+        # Deterministic name: a retry finds the job it already started
+        # instead of submitting a second copy.
+        name = f"{self.dag_id}.{self.task_id}.{context['ts_nodash']}"
+        self._job_id = self._runner.find(name) or self._runner.submit(
+            name, self.entrypoint, self.args)
+        context["ti"].xcom_push(key="job_id", value=self._job_id)
+
+        while (state := self._runner.state(self._job_id)) == "RUNNING":
+            time.sleep(self.poll_seconds)
+        if state != "SUCCEEDED":
+            raise AirflowException(f"{name} finished as {state}")
+        return self._job_id
+
+    def on_kill(self):
+        if self._runner and self._job_id:
+            self._runner.cancel(self._job_id)
+
+
+class EmrStepRunner:
+    def __init__(self, cluster_id, aws_conn_id="aws_default"):
+        self.cluster_id = cluster_id
+        self.emr = EmrHook(aws_conn_id=aws_conn_id).get_conn()    # boto3 EMR client
+
+    def find(self, name):        # ignores failed steps, so a retry resubmits
+        steps = self.emr.list_steps(ClusterId=self.cluster_id,
+                                    StepStates=["PENDING", "RUNNING", "COMPLETED"])["Steps"]
+        return next((s["Id"] for s in steps if s["Name"] == name), None)
+
+    def submit(self, name, entrypoint, args):
+        step = {"Name": name, "ActionOnFailure": "CONTINUE",
+                "HadoopJarStep": {"Jar": "command-runner.jar",
+                                  "Args": ["spark-submit", "--deploy-mode", "cluster",
+                                           entrypoint, *args]}}
+        return self.emr.add_job_flow_steps(JobFlowId=self.cluster_id, Steps=[step])["StepIds"][0]
+
+    def state(self, step_id):
+        s = self.emr.describe_step(ClusterId=self.cluster_id, StepId=step_id)["Step"]["Status"]["State"]
+        return {"PENDING": "RUNNING", "RUNNING": "RUNNING", "COMPLETED": "SUCCEEDED"}.get(s, "FAILED")
+
+    def cancel(self, step_id):
+        self.emr.cancel_steps(ClusterId=self.cluster_id, StepIds=[step_id])
+
+
+BACKENDS = {"emr": EmrStepRunner, "eks": SparkOnEksRunner}   # EKS runner: same four methods</code></pre>
+          </div>
+          <p>The EKS runner implements the same four methods against the Kubernetes API: it creates a <code>SparkApplication</code> custom resource, reads its status, and deletes it to cancel. It also lowercases the job name and replaces dots and underscores, because Kubernetes resource names allow only lowercase letters, digits and hyphens.</p>
+          <!-- VERIFY: whether Spark on EKS was submitted via the Spark operator (SparkApplication CRD), EMR on EKS, or spark-submit to k8s; and that EMR jobs ran as steps on long-running clusters -->
+
+          <div class="fw-cols">
+            <div>
+              <h4>Design choices</h4>
+              <ul>
+                <li><strong>One interface for two backends.</strong> DAGs say <code>backend="emr"</code> or <code>backend="eks"</code>. Moving a job between compute types is a one-line change.</li>
+                <li><strong>Idempotent submit.</strong> The job name comes from DAG, task and logical date. A retry attaches to a running or finished job instead of starting a duplicate.</li>
+                <li><strong>Templated fields.</strong> <code>entrypoint</code>, <code>args</code> and <code>backend_conf</code> accept Jinja, so dates and paths come from the run context, not string building in DAG files.</li>
+                <li><strong>Standard logging and retries.</strong> Every job reports the same states and pushes its id to XCom, so alerts and downstream tasks work the same way for both backends.</li>
+              </ul>
+            </div>
+            <div>
+              <h4>What it made possible</h4>
+              <ul>
+                <li><strong>ETL across EMR and EKS from one set of DAGs</strong>, with the compute choice made per job.</li>
+                <li><strong>No orphaned jobs.</strong> Clearing or killing a task cancels the Spark job it started.</li>
+                <li><strong>Room for query tuning.</strong> On the same platform I improved Athena query performance by 30% through partition pruning and predicate pushdown on the Iceberg tables.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Iceberg health -->
+        <section class="fw" id="iceberg-health">
+          <div class="fw-head">
+            <h2>Iceberg table health monitoring</h2>
+            <span class="fw-used">Scotts-Miracle Gro</span>
+          </div>
+          <p>Iceberg tables degrade quietly. Frequent small writes leave many small files, partitions drift out of balance, and snapshots pile up until someone expires them. Query times get worse long before anything fails. I built monitoring that reads each table's own metadata tables (file count, partition distribution, compaction health) and starts compaction where thresholds are crossed.</p>
+
+          <div class="code-block">
+            <div class="code-block-header"><span>health_checks.sql · Spark SQL against Iceberg metadata tables</span></div>
+            <pre><code>-- 1. Small files: data files per partition and their average size
+SELECT partition,
+       count(*)                                    AS data_files,
+       round(avg(file_size_in_bytes) / 1048576, 1) AS avg_file_mb,
+       sum(record_count)                           AS records
+FROM   glue_catalog.silver.shipments.files
+WHERE  content = 0                     -- 0 = data, 1 and 2 = delete files
+GROUP  BY partition
+HAVING count(*) &gt; 20 AND avg(file_size_in_bytes) &lt; 32 * 1048576
+ORDER  BY data_files DESC;
+
+-- 2. Partition distribution: how uneven are the partitions?
+SELECT count(*)                                AS partitions,
+       max(record_count)                       AS max_records,
+       round(avg(record_count))                AS avg_records,
+       round(max(record_count) / avg(record_count), 1) AS skew_ratio,
+       sum(file_count)                         AS total_files
+FROM   glue_catalog.silver.shipments.partitions;
+
+-- 3. Snapshot build-up: is expiry keeping up?
+SELECT count(*) AS snapshots, min(committed_at) AS oldest_snapshot
+FROM   glue_catalog.silver.shipments.snapshots;</code></pre>
+          </div>
+          <!-- VERIFY: catalog name (glue_catalog), the thresholds used, and whether the monitor was written in PySpark or Spark-Scala -->
+
+          <p>When a table crosses a threshold, the monitor compacts only the partitions that need it and expires old snapshots:</p>
+          <div class="code-block">
+            <div class="code-block-header"><span>compaction triggered by the monitor</span></div>
+            <pre><code>CALL glue_catalog.system.rewrite_data_files(
+  table   =&gt; 'silver.shipments',
+  strategy =&gt; 'binpack',
+  where   =&gt; 'ship_date &gt;= "2024-03-01"',      -- only the offending partitions
+  options =&gt; map('min-input-files', '5',
+                 'target-file-size-bytes', '268435456'));
+
+CALL glue_catalog.system.expire_snapshots(
+  table       =&gt; 'silver.shipments',
+  older_than  =&gt; TIMESTAMP '2024-03-21 00:00:00',
+  retain_last =&gt; 10);</code></pre>
+          </div>
+
+          <div class="fw-cols">
+            <div>
+              <h4>Design choices</h4>
+              <ul>
+                <li><strong>Use the table's own metadata.</strong> The <code>files</code>, <code>partitions</code> and <code>snapshots</code> metadata tables answer health questions without scanning data or listing S3.</li>
+                <li><strong>Metrics over time, not one-off checks.</strong> Each run stores the numbers per table, so a slow drift is visible before it becomes a slow query.</li><!-- VERIFY: where the metrics were stored and how they were surfaced (table, dashboard, alerts) -->
+                <li><strong>Targeted compaction.</strong> The <code>where</code> filter limits rewrites to partitions that crossed the threshold, so compaction cost tracks the problem size, not the table size.</li>
+              </ul>
+            </div>
+            <div>
+              <h4>What it made possible</h4>
+              <ul>
+                <li><strong>Table health as a routine signal</strong> rather than something found during an incident.</li>
+                <li><strong>Steady read performance.</strong> Fewer, larger files keep scans efficient, which protects the 30% Athena query improvement gained from partition pruning and predicate pushdown.</li>
+                <li><strong>Maintenance spend where it matters.</strong> Healthy tables are left alone.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. AI-assisted migration -->
+        <section class="fw" id="ai-migration">
+          <div class="fw-head">
+            <h2>AI-assisted migration toolkit</h2>
+            <span class="fw-used">Kotak Mutual Fund · SBI Funds Management</span>
+          </div>
+          <p>Migrating on-prem analytics workloads to the cloud is mostly translation: SQL dialects, job definitions, scheduling. LLMs are good at producing a first draft of that translation. They are not reliable enough to ship without checks. This toolkit treats every LLM output as a draft and only accepts it once the translated job produces the same data as the legacy job.</p>
+
+          <figure class="diagram">
+            <div class="diagram-scroll">
+<!--DG:fw-mig-->
+<svg viewBox="0 0 1040 300" role="img" aria-labelledby="fw-mig-title fw-mig-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="fw-mig-title">AI-assisted migration pipeline</title>
+<desc id="fw-mig-desc">Legacy code is inventoried and parsed, translated with LLM assistance using dialect rules and worked examples, then passed through static checks and an automated data diff against legacy output before human review and deployment. Any failed check, failed diff or rejected review goes back to translation.</desc>
+<defs><marker id="fw-mig-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead"/></marker><marker id="fw-mig-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead soft"/></marker><marker id="fw-mig-gov" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead gov"/></marker><marker id="fw-mig-ops" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead ops"/></marker><marker id="fw-mig-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead warn"/></marker></defs>
+<path class="dg-flow anim" d="M 164 173 L 188 173" marker-end="url(#fw-mig-main)"/>
+<path class="dg-flow anim" d="M 336 173 L 360 173" marker-end="url(#fw-mig-main)"/>
+<path class="dg-flow anim" d="M 508 173 L 532 173" marker-end="url(#fw-mig-main)"/>
+<path class="dg-flow anim" d="M 680 173 L 704 173" marker-end="url(#fw-mig-main)"/>
+<path class="dg-flow anim" d="M 852 173 L 876 173" marker-end="url(#fw-mig-main)"/>
+<path class="dg-flow ops soft" d="M 262 90 L 262 120" marker-end="url(#fw-mig-soft)"/>
+<path class="dg-flow soft" d="M 606 90 L 606 120" marker-end="url(#fw-mig-soft)"/>
+<path class="dg-flow warn" d="M 434 226 L 434 262"/>
+<path class="dg-flow warn" d="M 606 226 L 606 262"/>
+<path class="dg-flow warn" d="M 778 226 L 778 262"/>
+<path class="dg-flow warn" d="M 778 262 L 262 262 L 262 226" marker-end="url(#fw-mig-warn)"/>
+<g class="dg-node source"><rect x="16" y="120" width="148" height="106" rx="10"/><text class="dg-k" x="28" y="144">Discover</text><text class="dg-t" x="28" y="164">Inventory</text><text class="dg-s" x="28" y="180">parse legacy code</text><text class="dg-s" x="28" y="196">map dependencies</text><text class="dg-s" x="28" y="212">group by pattern</text></g>
+<g class="dg-node ingest"><rect x="188" y="120" width="148" height="106" rx="10"/><text class="dg-k" x="200" y="144">Translate</text><text class="dg-t" x="200" y="164">LLM-assisted</text><text class="dg-s" x="200" y="180">one unit at a time</text><text class="dg-s" x="200" y="196">target dialect</text><text class="dg-s" x="200" y="212">output is a draft</text></g>
+<g class="dg-node silver"><rect x="360" y="120" width="148" height="106" rx="10"/><text class="dg-k" x="372" y="144">Verify</text><text class="dg-t" x="372" y="164">Static checks</text><text class="dg-s" x="372" y="180">parse / compile</text><text class="dg-s" x="372" y="196">lint · conventions</text></g>
+<g class="dg-node silver"><rect x="532" y="120" width="148" height="106" rx="10"/><text class="dg-k" x="544" y="144">Verify</text><text class="dg-t" x="544" y="164">Data diff</text><text class="dg-s" x="544" y="180">vs legacy output</text><text class="dg-s" x="544" y="196">sample, then full</text><text class="dg-s" x="544" y="212">counts · hashes</text></g>
+<g class="dg-node gov"><rect x="704" y="120" width="148" height="106" rx="10"/><text class="dg-k" x="716" y="144">Approve</text><text class="dg-t" x="716" y="164">Human review</text><text class="dg-s" x="716" y="180">code + diff report</text><text class="dg-s" x="716" y="196">approve / reject</text></g>
+<g class="dg-node serve"><rect x="876" y="120" width="148" height="106" rx="10"/><text class="dg-k" x="888" y="144">Release</text><text class="dg-t" x="888" y="164">Deploy</text><text class="dg-s" x="888" y="180">Airflow-scheduled</text><text class="dg-s" x="888" y="196">cloud runtime</text></g>
+<g class="dg-node ops"><rect x="188" y="16" width="148" height="74" rx="10"/><text class="dg-k" x="200" y="40">Context</text><text class="dg-t" x="200" y="60">Dialect rules</text><text class="dg-s" x="200" y="76">+ worked examples</text></g>
+<g class="dg-node source"><rect x="532" y="16" width="148" height="74" rx="10"/><text class="dg-k" x="544" y="40">Baseline</text><text class="dg-t" x="544" y="60">Legacy output</text><text class="dg-s" x="544" y="76">same inputs</text></g>
+<rect class="dg-label-bg" x="284.4" y="251" width="127.2" height="16" rx="4"/><text class="dg-label" x="348" y="263" text-anchor="middle">fail → retranslate</text>
+<g class="dg-step"><circle cx="162" cy="122" r="11"/><text x="162" y="126" text-anchor="middle">1</text></g>
+<g class="dg-step"><circle cx="334" cy="122" r="11"/><text x="334" y="126" text-anchor="middle">2</text></g>
+<g class="dg-step"><circle cx="506" cy="122" r="11"/><text x="506" y="126" text-anchor="middle">3</text></g>
+<g class="dg-step"><circle cx="678" cy="122" r="11"/><text x="678" y="126" text-anchor="middle">4</text></g>
+<g class="dg-step"><circle cx="850" cy="122" r="11"/><text x="850" y="126" text-anchor="middle">5</text></g>
+<g class="dg-step"><circle cx="1022" cy="122" r="11"/><text x="1022" y="126" text-anchor="middle">6</text></g>
+</svg>
+<!--/DG:fw-mig-->
+            </div>
+            <figcaption>
+              <span><b>Figure 3.</b> Translation is cheap. Verification is the product. Anything that fails goes back to step 2.</span>
+              <span class="dg-legend">
+                <span style="--c: var(--dg-ingest)"><i></i>Translate</span>
+                <span style="--c: var(--dg-silver)"><i></i>Automated checks</span>
+                <span style="--c: var(--dg-gov)"><i></i>Human gate</span>
+                <span style="--c: var(--dg-warn)"><i></i>Feedback loop</span>
+              </span>
+            </figcaption>
+          </figure>
+
+          <ol class="steps">
+            <li><strong>Inventory.</strong> Parse the legacy code base, list every job and its inputs and outputs, and group jobs by pattern so similar ones are translated together.</li>
+            <li><strong>LLM-assisted translation.</strong> One unit at a time, with written dialect rules and worked examples of correct conversions in the prompt. The output is a draft.</li>
+            <li><strong>Static checks.</strong> The draft must parse, compile and pass lint and project conventions. Drafts that fail here cost almost nothing to reject.</li>
+            <li><strong>Data diff.</strong> Run the new job and the legacy job on the same inputs and compare outputs with counts, aggregates and row hashes, the same approach as the reconciliation framework above. Sample data first, then full volume.</li>
+            <li><strong>Human review.</strong> An engineer reviews the code together with the diff report. Review is about intent and maintainability, because correctness has already been shown.</li>
+            <li><strong>Deploy.</strong> Approved jobs ship as Airflow-scheduled workloads on the cloud platform.</li>
+          </ol>
+          <!-- VERIFY: which LLM tools or models were used, the legacy source dialects, and whether the inventory step was automated -->
+
+          <div class="fw-cols">
+            <div>
+              <h4>Design choices</h4>
+              <ul>
+                <li><strong>Never trust LLM output without data-level validation.</strong> Code that compiles and looks right can still change results. Only a data diff against legacy output counts as proof.</li>
+                <li><strong>Rules and examples over clever prompts.</strong> Dialect rules and worked examples are versioned files. When a failure pattern repeats, the fix goes into the rules, so every later unit benefits.</li>
+                <li><strong>Small units.</strong> Translating one job or query at a time keeps diffs reviewable and failures easy to locate.</li>
+                <li><strong>Humans approve, machines verify.</strong> Reviewers see the evidence, not only the code.</li>
+              </ul>
+            </div>
+            <div>
+              <h4>What it made possible</h4>
+              <ul>
+                <li><strong>55% reduction in deployment time</strong> for on-prem analytics workloads migrated to the cloud at Kotak Mutual Fund.</li>
+                <li><strong>90% runtime reduction</strong> for workloads migrated at SBI Funds, with Airflow orchestration and custom Python frameworks.</li>
+                <li><strong>Sign-off on evidence.</strong> Each migrated job is accepted with a diff report against legacy output, not on a reviewer's reading of the code alone.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. XML ingestion -->
+        <section class="fw" id="xml-ingestion">
+          <div class="fw-head">
+            <h2>Typed XML &amp; JSON ingestion with Scalaxb</h2>
+            <span class="fw-used">Definity Financial</span>
+          </div>
+          <p>Deeply nested XML is slow and fragile to parse with generic, schema-inferring readers. At Definity Financial I built an ingestion framework that generates Scala case classes from the XSD with Scalaxb, parses each document into those types, and writes a typed Dataset to BigQuery. It cut ingestion runtime by 80%.</p>
+
+          <div class="flow-strip" aria-label="Typed ingestion flow">
+            <span class="source">XSD</span><b>→</b>
+            <span class="ingest">scalaxb codegen</span><b>→</b>
+            <span class="ingest">case classes</span><b>→</b>
+            <span class="silver">Dataset[PolicyRow]</span><b>→</b>
+            <span class="serve">BigQuery</span>
+          </div>
+
+          <div class="code-block">
+            <div class="code-block-header"><span>PolicyIngest.scala · simplified, names illustrative</span></div>
+            <pre><code>// Case classes and XML formats are generated from policy.xsd by the sbt-scalaxb plugin
+import generated._
+import org.apache.spark.sql.{Dataset, SparkSession}
+
+final case class PolicyRow(policyId: String, effectiveDate: java.sql.Date,
+                           premium: BigDecimal, coverageCodes: Seq[String])
+
+object PolicyIngest {
+  def toRow(p: Policy): PolicyRow = PolicyRow(
+    p.policyId,
+    java.sql.Date.valueOf(p.effectiveDate.toGregorianCalendar.toZonedDateTime.toLocalDate),
+    p.premium,
+    p.coverage.map(_.code))
+
+  def main(args: Array[String]): Unit = {
+    val spark = SparkSession.builder().getOrCreate()
+    import spark.implicits._
+
+    val rows: Dataset[PolicyRow] = spark.sparkContext
+      .wholeTextFiles(args(0))                        // one XML document per file
+      .map { case (_, xml) =&gt; toRow(scalaxb.fromXML[Policy](scala.xml.XML.loadString(xml))) }
+      .toDS()
+
+    rows.write.format("bigquery")
+      .option("writeMethod", "direct")
+      .mode("append")
+      .save("raw.policy")
+  }
+}</code></pre>
+          </div>
+          <!-- VERIFY: how JSON feeds were mapped to the generated types, and the main causes of the 80% runtime reduction -->
+
+          <div class="fw-cols">
+            <div>
+              <h4>Design choices</h4>
+              <ul>
+                <li><strong>The XSD is the contract.</strong> Types come from the schema the source publishes, so a schema change shows up as a compile error, not as nulls in production.</li>
+                <li><strong>Parse once, into types.</strong> No schema inference passes over the data, and no string-based field access in transformation code.</li>
+                <li><strong>Flatten deliberately.</strong> A small, explicit <code>toRow</code> decides the BigQuery shape, keeping nested repeats as arrays where they belong.</li>
+              </ul>
+            </div>
+            <div>
+              <h4>What it made possible</h4>
+              <ul>
+                <li><strong>80% lower ingestion runtime</strong> for XML and JSON feeds into BigQuery.</li>
+                <li><strong>Schema changes caught at build time</strong> rather than discovered by report users.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <div class="arch-banner">
+          <p>These frameworks are the building blocks. <span>The architecture page and case studies show how they fit into full systems.</span></p>
+          <a class="btn btn-sm" href="architecture.html">Architecture &amp; design →</a>
+        </div>
+        <div class="tags" style="gap: 10px 28px; margin-top: 0">
+          <a class="case-link" href="case-studies/kotak-cdc-lakehouse.html">CDC lakehouse at 8TB/day →</a>
+          <a class="case-link" href="case-studies/sbi-lakehouse.html">Greenfield lakehouse on Cloudera →</a>
+          <a class="case-link" href="case-studies/definity-migration.html">Cloudera to GCP Databricks migration →</a>
+          <a class="case-link" href="case-studies/realtime-propensity.html">Real-time purchase propensity features →</a>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>© 2026 Aditya Shashank Chavan. Built with care.</p>
+        <div class="footer-links">
+          <a href="experience.html">Experience</a>
+          <a href="architecture.html">Architecture</a>
+          <a href="frameworks.html">Frameworks</a>
+          <a href="../knowledge/index.html">Knowledge Base</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="../js/main.js"></script>
+    <script src="../js/case-study.js"></script>
+  </body>
+</html>

@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Case Study: Cloudera to GCP Migration for an Insurer — Aditya Shashank Chavan</title>
+    <meta name="description" content="How Spark-Scala jobs moved from Cloudera on-prem to Databricks on GCP and Impala SQL to BigQuery for Definity Financial, with typed XML ingestion via Scalaxb (−80% runtime), faster SQL, and no changes for IBM MQ consumers." />
+    <link rel="canonical" href="https://adit0503.github.io/pages/case-studies/definity-migration.html" />
+    <meta property="og:title" content="Cloudera to GCP Migration for an Insurer — Case Study" />
+    <meta property="og:description" content="Spark-Scala to Databricks on GCP, Impala to BigQuery, Scalaxb typed XML ingestion, and an unchanged IBM MQ contract. Decisions, translation gotchas and how each wave was proven." />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://adit0503.github.io/pages/case-studies/definity-migration.html" />
+    <meta property="og:image" content="https://adit0503.github.io/img/og-card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/styles.css" />
+    <link rel="stylesheet" href="../../css/knowledge.css" />
+    <link rel="stylesheet" href="../../css/architecture.css" />
+    <noscript><style>.animate-in{opacity:1!important;transform:none!important;}</style></noscript>
+    <script>(function(){var t=localStorage.getItem('theme')||(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);})();</script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="../../index.html" class="logo">AC</a>
+        <nav class="top-nav" id="main-nav">
+          <a href="../../index.html">Home</a>
+          <a href="../experience.html">Experience</a>
+          <a href="../projects.html">Projects</a>
+          <a class="active" href="../architecture.html">Architecture</a>
+          <a href="../skills.html">Skills</a>
+          <a href="../education.html">Education</a>
+          <a href="../../knowledge/index.html">Knowledge Base</a>
+        </nav>
+        <div class="header-actions">
+          <button class="theme-toggle" id="theme-toggle" aria-label="Toggle theme">
+            <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+          </button>
+          <a class="btn btn-sm" href="mailto:adit0503@gmail.com?subject=Resume%20request&amp;body=Hi%20Aditya%2C%0A%0AI%20came%20across%20your%20portfolio%20and%20would%20like%20a%20copy%20of%20your%20resume.%0A%0AName%3A%0ACompany%3A%0ARole%20I%27m%20hiring%20for%3A%0A%0AThanks%2C">Request Resume</a>
+          <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+            <span></span><span></span><span></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="cs-hero">
+        <div class="container">
+          <nav class="cs-crumbs" aria-label="Breadcrumb">
+            <a href="../architecture.html">Architecture</a><span>/</span><span>Case study</span>
+          </nav>
+          <div class="cs-eyebrow">
+            <span class="tag">Insurance</span>
+            <span class="tag">Cloud Migration</span>
+            <span class="tag">GCP</span>
+          </div>
+          <h1 class="animate-in">Moving an insurer's Spark estate from Cloudera to GCP without breaking downstream systems</h1>
+          <p class="cs-lede animate-in" style="--delay: 0.1s">Definity Financial, a Canadian property and casualty insurer, was moving its data workloads off on-prem Cloudera. I ported Spark-Scala jobs to Databricks on GCP, built the ingestion framework that parses XML and JSON feeds into BigQuery with Scalaxb, translated Impala SQL to BigQuery, and brought in the Java module that keeps IBM MQ consumers on the same contract they had before.</p><!-- VERIFY: CV says "incorporated" the Java MQ module; confirm whether you wrote it or integrated an existing one -->
+
+          <dl class="cs-facts animate-in" style="--delay: 0.15s">
+            <div><dt>Client</dt><dd>Definity Financial Corporation</dd></div>
+            <div><dt>My role</dt><dd>Senior Data Engineer: ingestion framework, SQL translation, MQ publisher</dd></div>
+            <div><dt>Employer</dt><dd>Quantiphi Analytics</dd></div>
+            <div><dt>Period</dt><dd>2021 – 2024</dd></div><!-- VERIFY: exact start/end months of the Definity engagement (within Jul 2021 – Oct 2024) -->
+            <div><dt>Platforms</dt><dd>Cloudera on-prem → Databricks on GCP, BigQuery</dd></div>
+          </dl>
+
+          <div class="cs-metrics animate-in" style="--delay: 0.2s">
+            <div class="cs-metric">
+              <span class="cs-metric-value">−80%</span>
+              <span class="cs-metric-label">ingestion runtime</span>
+              <span class="cs-metric-how">XML / JSON feeds into BigQuery, previous path vs. the Scalaxb framework</span>
+            </div>
+            <div class="cs-metric">
+              <span class="cs-metric-value">−60%</span>
+              <span class="cs-metric-label">SQL runtime</span>
+              <span class="cs-metric-how">Translated BigQuery jobs vs. the original Impala jobs on-prem</span>
+              <!-- VERIFY: CV says "optimized SQL queries by 60% of original on-prem jobs"; confirm this means a 60% runtime reduction -->
+            </div>
+            <div class="cs-metric">
+              <span class="cs-metric-value">0</span>
+              <span class="cs-metric-label">changes for MQ consumers</span>
+              <span class="cs-metric-how">Same queues and message format after cutover</span>
+              <!-- VERIFY: confirm downstream MQ consumers needed no changes at all -->
+            </div>
+            <div class="cs-metric">
+              <span class="cs-metric-value">4</span>
+              <span class="cs-metric-label">source types into BigQuery</span>
+              <span class="cs-metric-how">XML, JSON, CSV and RDBMS, all through Spark-Scala frameworks</span>
+            </div>
+          </div>
+
+          <nav class="cs-toc" aria-label="On this page">
+            <a href="#context">Context</a>
+            <a href="#requirements">Requirements</a>
+            <a href="#architecture">Architecture</a>
+            <a href="#decisions">Key decisions</a>
+            <a href="#ingestion">Typed ingestion</a>
+            <a href="#sql">Impala → BigQuery</a>
+            <a href="#waves">Migration waves</a>
+            <a href="#results">Results</a>
+            <a href="#retro">Retrospective</a>
+          </nav>
+        </div>
+      </section>
+
+      <article class="cs-body">
+
+        <section class="cs-section" id="context">
+          <h2><span class="num">01</span>Context &amp; problem</h2>
+          <p>Definity ran its batch data platform on Cloudera servers on-prem. Spark-Scala jobs on YARN loaded upstream feeds into Hive tables on HDFS, Impala SQL built the reporting logic, and results went out to downstream systems over IBM MQ. The decision to move to Google Cloud had been made. The work was to get there without a long freeze and without surprising anyone downstream.</p><!-- VERIFY: that downstream systems already consumed results over IBM MQ before the migration -->
+          <p>Three things made it harder than a lift-and-shift:</p>
+          <ul class="cs-list">
+            <li><strong>Two target engines.</strong> Spark code moved to Databricks on GCP, but the SQL layer moved to BigQuery. Impala and BigQuery disagree on functions, types and write semantics, so the SQL had to be translated, not copied.</li>
+            <li><strong>Nested, versioned XML.</strong> The largest feeds were deeply nested XML documents with their own XSDs. Ingesting them was slow and broke whenever a feed version changed.</li><!-- VERIFY: XML feeds were the largest / slowest, and versioning caused breakages -->
+            <li><strong>Consumers we didn't own.</strong> Downstream systems read messages from IBM MQ. Any change to queues or message format would have pulled other teams into the migration.</li>
+          </ul>
+          <p>Along the way the platform also had to take in CSV files and RDBMS tables hosted on AWS, so those sources needed a path into BigQuery as well.</p>
+        </section>
+
+        <section class="cs-section" id="requirements">
+          <h2><span class="num">02</span>Requirements &amp; constraints</h2>
+          <div class="req-grid">
+            <div class="req-card">
+              <h4>Functional</h4>
+              <ul>
+                <li>Migrated jobs produce the same results as the Cloudera jobs they replace</li>
+                <li>Parse nested XML and JSON feeds into typed BigQuery tables</li>
+                <li>Bring CSV and RDBMS data hosted on AWS into BigQuery</li>
+                <li>Check business rules before data reaches curated tables</li>
+                <li>Publish to IBM MQ with the existing queues and message format</li>
+              </ul>
+            </div>
+            <div class="req-card">
+              <h4>Non-functional</h4>
+              <ul>
+                <li>Migrate in waves, with Cloudera and GCP running side by side</li>
+                <li>No slower than on-prem for any migrated job</li>
+                <li>Survive XSD version changes without silent data loss</li>
+                <li>One scheduler for dependencies, retries and alerting</li>
+                <li>Re-runnable loads: any day can be reprocessed from landed files</li>
+              </ul>
+              <!-- VERIFY: "no slower than on-prem" was an explicit requirement, and loads were re-runnable from landed files -->
+            </div>
+          </div>
+        </section>
+
+        <section class="cs-section" id="architecture">
+          <h2><span class="num">03</span>Architecture</h2>
+          <p>The shape of the pipeline stayed the same: land, ingest, store, transform, publish. What changed was the engine at each step. Keeping the stages one-to-one made each wave easy to compare against the job it replaced.</p>
+
+          <figure class="diagram wide">
+            <div class="diagram-scroll">
+<!--DG:definity-arch-->
+<svg viewBox="0 0 1100 712" role="img" aria-labelledby="definity-arch-title definity-arch-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="definity-arch-title">Before and after: Cloudera on-prem to GCP</title>
+<desc id="definity-arch-desc">Before: upstream feeds land on HDFS, Spark-Scala jobs on YARN write Hive tables, Impala SQL builds reporting logic, and downstream systems receive messages over IBM MQ. After: XML and JSON feeds land in a GCS bucket and are parsed by a Spark-Scala ingestion job on Databricks using Scalaxb-generated types; CSV and RDBMS sources on AWS are read by a Spark-Scala loader. Both write raw BigQuery tables. A Spark-SQL validation module checks business rules before data is promoted to partitioned, clustered curated tables. Translated BigQuery SQL builds an outbound table that a Java publisher reads and sends to the same IBM MQ queues, so downstream consumers are unchanged. Cloud Composer schedules every step.</desc>
+<defs><marker id="definity-arch-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead"/></marker><marker id="definity-arch-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead soft"/></marker><marker id="definity-arch-gov" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead gov"/></marker><marker id="definity-arch-ops" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead ops"/></marker><marker id="definity-arch-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead warn"/></marker></defs>
+<g class="dg-zone source"><rect x="16" y="40" width="1068" height="126" rx="14"/><text class="dg-k" x="30" y="62">Before · Cloudera on-prem</text></g>
+<g class="dg-zone ingest"><rect x="16" y="220" width="1068" height="476" rx="14"/><text class="dg-k" x="30" y="242">After · Google Cloud</text></g>
+<path class="dg-flow soft" d="M 180 109 L 208 109" marker-end="url(#definity-arch-soft)"/>
+<path class="dg-flow soft" d="M 358 109 L 386 109" marker-end="url(#definity-arch-soft)"/>
+<path class="dg-flow soft" d="M 536 109 L 564 109" marker-end="url(#definity-arch-soft)"/>
+<path class="dg-flow soft" d="M 714 109 L 742 109" marker-end="url(#definity-arch-soft)"/>
+<path class="dg-flow soft" d="M 892 109 L 920 109" marker-end="url(#definity-arch-soft)"/>
+<path class="dg-flow anim" d="M 180 301 L 208 301" marker-end="url(#definity-arch-main)"/>
+<path class="dg-flow anim" d="M 358 301 L 386 301" marker-end="url(#definity-arch-main)"/>
+<path class="dg-flow anim" d="M 536 301 L 564 301" marker-end="url(#definity-arch-main)"/>
+<path class="dg-flow anim" d="M 180 415 L 386 415" marker-end="url(#definity-arch-main)"/>
+<path class="dg-flow anim" d="M 536 415 L 564 415" marker-end="url(#definity-arch-main)"/>
+<path class="dg-flow anim" d="M 639 460 L 639 484" marker-end="url(#definity-arch-main)"/>
+<path class="dg-flow anim" d="M 714 529 L 728 529 L 728 301 L 742 301" marker-end="url(#definity-arch-main)"/>
+<path class="dg-flow anim" d="M 817 346 L 817 370" marker-end="url(#definity-arch-main)"/>
+<path class="dg-flow anim" d="M 817 460 L 817 484" marker-end="url(#definity-arch-main)"/>
+<path class="dg-flow anim" d="M 892 529 L 920 529" marker-end="url(#definity-arch-main)"/>
+<path class="dg-flow anim" d="M 995 484 L 995 460" marker-end="url(#definity-arch-main)"/>
+<path class="dg-flow anim" d="M 995 370 L 995 346" marker-end="url(#definity-arch-main)"/>
+<path class="dg-flow ops soft" d="M 461 598 L 461 460" marker-end="url(#definity-arch-soft)"/>
+<path class="dg-flow ops soft" d="M 639 598 L 639 574" marker-end="url(#definity-arch-soft)"/>
+<path class="dg-flow ops soft" d="M 817 598 L 817 574" marker-end="url(#definity-arch-soft)"/>
+<path class="dg-flow ops soft" d="M 995 598 L 995 574" marker-end="url(#definity-arch-soft)"/>
+<path class="dg-flow soft" d="M 461 146 L 461 256" marker-end="url(#definity-arch-soft)"/>
+<path class="dg-flow soft" d="M 817 146 L 817 193 L 906 193 L 906 415 L 892 415" marker-end="url(#definity-arch-soft)"/>
+<path class="dg-flow soft" d="M 995 146 L 995 256" marker-end="url(#definity-arch-soft)"/>
+<g class="dg-node source"><rect x="30" y="72" width="150" height="74" rx="10"/><text class="dg-k" x="42" y="96">Sources</text><text class="dg-t" x="42" y="116">Upstream feeds</text><text class="dg-s" x="42" y="132">XML · JSON · CSV · DB</text></g>
+<g class="dg-node source"><rect x="208" y="72" width="150" height="74" rx="10"/><text class="dg-k" x="220" y="96">Storage</text><text class="dg-t" x="220" y="116">HDFS</text><text class="dg-s" x="220" y="132">raw files · tables</text></g>
+<g class="dg-node source"><rect x="386" y="72" width="150" height="74" rx="10"/><text class="dg-k" x="398" y="96">Compute</text><text class="dg-t" x="398" y="116">Spark-Scala jobs</text><text class="dg-s" x="398" y="132">on YARN</text></g>
+<g class="dg-node source"><rect x="564" y="72" width="150" height="74" rx="10"/><text class="dg-k" x="576" y="96">Tables</text><text class="dg-t" x="576" y="116">Hive metastore</text><text class="dg-s" x="576" y="132">shared catalog</text></g>
+<g class="dg-node source"><rect x="742" y="72" width="150" height="74" rx="10"/><text class="dg-k" x="754" y="96">Transform</text><text class="dg-t" x="754" y="116">Impala SQL</text><text class="dg-s" x="754" y="132">reporting logic</text></g>
+<g class="dg-node source"><rect x="920" y="72" width="150" height="74" rx="10"/><text class="dg-k" x="932" y="96">Consume</text><text class="dg-t" x="932" y="116">Downstream</text><text class="dg-s" x="932" y="132">via IBM MQ</text></g>
+<g class="dg-node source"><rect x="30" y="256" width="150" height="90" rx="10"/><text class="dg-k" x="42" y="280">Feeds</text><text class="dg-t" x="42" y="300">XML / JSON</text><text class="dg-s" x="42" y="316">nested · versioned</text><text class="dg-s" x="42" y="332">XSD per XML feed</text></g>
+<g class="dg-node source"><rect x="30" y="370" width="150" height="90" rx="10"/><text class="dg-k" x="42" y="394">On AWS</text><text class="dg-t" x="42" y="414">CSV &amp; RDBMS</text><text class="dg-s" x="42" y="430">CSV files on S3</text><text class="dg-s" x="42" y="446">JDBC sources</text></g>
+<g class="dg-node bronze"><rect x="208" y="256" width="150" height="90" rx="10"/><text class="dg-k" x="220" y="280">Landing</text><text class="dg-t" x="220" y="300">GCS bucket</text><text class="dg-s" x="220" y="316">files as received</text><text class="dg-s" x="220" y="332">by feed / date</text></g>
+<g class="dg-node ingest"><rect x="386" y="256" width="150" height="90" rx="10"/><text class="dg-k" x="398" y="280">Databricks</text><text class="dg-t" x="398" y="300">XML/JSON ingest</text><text class="dg-s" x="398" y="316">Scalaxb typed parse</text><text class="dg-s" x="398" y="332">single pass</text></g>
+<g class="dg-node ingest"><rect x="386" y="370" width="150" height="90" rx="10"/><text class="dg-k" x="398" y="394">Databricks</text><text class="dg-t" x="398" y="414">CSV/RDBMS loader</text><text class="dg-s" x="398" y="430">Spark-Scala</text><text class="dg-s" x="398" y="446">CSV · JDBC readers</text></g>
+<g class="dg-node bronze"><rect x="564" y="256" width="150" height="204" rx="10"/><text class="dg-k" x="576" y="280">BigQuery</text><text class="dg-t" x="576" y="300">Raw tables</text><text class="dg-s" x="576" y="316">typed, as parsed</text><text class="dg-s" x="576" y="332">one per feed</text><text class="dg-s" x="576" y="348">partition: load date</text></g>
+<g class="dg-node gov"><rect x="564" y="484" width="150" height="90" rx="10"/><text class="dg-k" x="576" y="508">Databricks</text><text class="dg-t" x="576" y="528">Validation</text><text class="dg-s" x="576" y="544">Spark-SQL rules</text><text class="dg-s" x="576" y="560">config-driven</text></g>
+<g class="dg-node silver"><rect x="742" y="256" width="150" height="90" rx="10"/><text class="dg-k" x="754" y="280">BigQuery</text><text class="dg-t" x="754" y="300">Curated tables</text><text class="dg-s" x="754" y="316">partitioned</text><text class="dg-s" x="754" y="332">clustered</text></g>
+<g class="dg-node gold"><rect x="742" y="370" width="150" height="90" rx="10"/><text class="dg-k" x="754" y="394">BigQuery SQL</text><text class="dg-t" x="754" y="414">Transforms</text><text class="dg-s" x="754" y="430">translated from</text><text class="dg-s" x="754" y="446">Impala SQL</text></g>
+<g class="dg-node gold"><rect x="742" y="484" width="150" height="90" rx="10"/><text class="dg-k" x="754" y="508">BigQuery</text><text class="dg-t" x="754" y="528">Outbound table</text><text class="dg-s" x="754" y="544">rows to publish</text><text class="dg-s" x="754" y="560">per run</text></g>
+<g class="dg-node serve"><rect x="920" y="484" width="150" height="90" rx="10"/><text class="dg-k" x="932" y="508">Java</text><text class="dg-t" x="932" y="528">MQ publisher</text><text class="dg-s" x="932" y="544">reads BQ table</text><text class="dg-s" x="932" y="560">JMS client</text></g>
+<g class="dg-node serve"><rect x="920" y="370" width="150" height="90" rx="10"/><text class="dg-k" x="932" y="394">Messaging</text><text class="dg-t" x="932" y="414">IBM MQ</text><text class="dg-s" x="932" y="430">same queues</text><text class="dg-s" x="932" y="446">same message format</text></g>
+<g class="dg-node serve"><rect x="920" y="256" width="150" height="90" rx="10"/><text class="dg-k" x="932" y="280">Consume</text><text class="dg-t" x="932" y="300">Downstream</text><text class="dg-s" x="932" y="316">consumers</text><text class="dg-s" x="932" y="332">unchanged</text></g>
+<g class="dg-node ops"><rect x="386" y="598" width="684" height="74" rx="10"/><text class="dg-k" x="398" y="622">Orchestration</text><text class="dg-t" x="398" y="642">Cloud Composer</text><text class="dg-s" x="398" y="658">Airflow DAGs: ingest → validate → transform → publish, with dependencies and retries</text></g>
+<rect class="dg-label-bg" x="241.8" y="390" width="82.4" height="16" rx="4"/><text class="dg-label" x="283" y="402" text-anchor="middle">direct read</text>
+<rect class="dg-label-bg" x="699.6" y="351" width="56.8" height="16" rx="4"/><text class="dg-label" x="728" y="363" text-anchor="middle">promote</text>
+<rect class="dg-label-bg" x="426.2" y="575" width="69.6" height="16" rx="4"/><text class="dg-label" x="461" y="587" text-anchor="middle">schedules</text>
+<rect class="dg-label-bg" x="435.8" y="182" width="50.4" height="16" rx="4"/><text class="dg-label" x="461" y="194" text-anchor="middle">ported</text>
+<rect class="dg-label-bg" x="779" y="182" width="76" height="16" rx="4"/><text class="dg-label" x="817" y="194" text-anchor="middle">translated</text>
+<rect class="dg-label-bg" x="967.4" y="196" width="95.2" height="16" rx="4"/><text class="dg-label" x="1015" y="208" text-anchor="middle">same contract</text>
+<g class="dg-step"><circle cx="356" cy="258" r="11"/><text x="356" y="262" text-anchor="middle">1</text></g>
+<g class="dg-step"><circle cx="534" cy="258" r="11"/><text x="534" y="262" text-anchor="middle">2</text></g>
+<g class="dg-step"><circle cx="534" cy="372" r="11"/><text x="534" y="376" text-anchor="middle">3</text></g>
+<g class="dg-step"><circle cx="712" cy="258" r="11"/><text x="712" y="262" text-anchor="middle">4</text></g>
+<g class="dg-step"><circle cx="712" cy="486" r="11"/><text x="712" y="490" text-anchor="middle">5</text></g>
+<g class="dg-step"><circle cx="890" cy="258" r="11"/><text x="890" y="262" text-anchor="middle">6</text></g>
+<g class="dg-step"><circle cx="890" cy="372" r="11"/><text x="890" y="376" text-anchor="middle">7</text></g>
+<g class="dg-step"><circle cx="1068" cy="486" r="11"/><text x="1068" y="490" text-anchor="middle">8</text></g>
+<g class="dg-step"><circle cx="1068" cy="600" r="11"/><text x="1068" y="604" text-anchor="middle">9</text></g>
+</svg>
+<!--/DG:definity-arch-->
+            </div>
+            <figcaption>
+              <span><b>Figure 1.</b> Before (top) and after (bottom). Dashed links show what moved where. Numbers match the walkthrough below.</span>
+              <span class="dg-legend">
+                <span style="--c: var(--dg-ingest)"><i></i>Databricks jobs</span>
+                <span style="--c: var(--dg-bronze)"><i></i>Landing &amp; raw</span>
+                <span style="--c: var(--dg-silver)"><i></i>Curated</span>
+                <span style="--c: var(--dg-gold)"><i></i>Transforms</span>
+                <span style="--c: var(--dg-gov)"><i></i>Validation</span>
+                <span style="--c: var(--dg-serve)"><i></i>Publish</span>
+                <span style="--c: var(--dg-ops)"><i></i>Orchestration</span>
+              </span>
+            </figcaption>
+          </figure>
+
+          <ol class="steps">
+            <li><strong>Landing.</strong> XML and JSON feed files land in a GCS bucket as received, organised by feed and date. Nothing is transformed here, so any day can be reprocessed.</li><!-- VERIFY: GCS landing layout (by feed / date) -->
+            <li><strong>Typed XML / JSON ingestion.</strong> A Spark-Scala job on Databricks parses each XML document into case classes generated from the feed's XSD by Scalaxb, flattens them to rows, and writes to BigQuery in one pass. JSON feeds use Spark's JSON reader with an explicit schema, so neither path relies on inference.</li><!-- VERIFY: JSON was read with Spark's JSON reader + explicit schema (Scalaxb itself is XML-only) -->
+            <li><strong>AWS sources.</strong> A second Spark-Scala framework reads CSV files and RDBMS tables on AWS directly (CSV readers and JDBC) and writes them to BigQuery the same way.</li><!-- VERIFY: CSV files were on S3 and read directly by Spark (no copy to GCS first) -->
+            <li><strong>Raw tables.</strong> One BigQuery table per feed, typed, partitioned by load date. This layer is what the validation module reads.</li>
+            <li><strong>Validation.</strong> A standalone Spark-SQL module runs the business rules for each table from config. Rows that pass are promoted, and failures are recorded with the rule that failed.</li><!-- VERIFY: validation ran between raw and curated and gated promotion; how failures were recorded -->
+            <li><strong>Curated tables.</strong> Partitioned and clustered on the columns the downstream SQL filters and joins on.</li>
+            <li><strong>Transforms.</strong> The Impala SQL, translated to BigQuery SQL, builds the reporting tables and an outbound table holding the rows to publish.</li>
+            <li><strong>Publish.</strong> A Java module reads the outbound table and sends one message per row to the existing IBM MQ queues.</li><!-- VERIFY: one message per row, and where the Java publisher ran -->
+            <li><strong>Orchestration.</strong> Cloud Composer DAGs run every step in order, with dependencies and retries. Cloudera jobs were switched off wave by wave as their Composer equivalents went live.</li>
+          </ol>
+        </section>
+
+        <section class="cs-section" id="decisions">
+          <h2><span class="num">04</span>Key design decisions</h2>
+          <p>The choices below shaped the migration. Each one lists what I rejected and what it cost.</p>
+
+          <div class="decision">
+            <div class="decision-head"><span class="decision-id">D-01</span><h3>Generated Scala types from XSDs (Scalaxb) instead of spark-xml schema inference</h3></div>
+            <dl class="decision-body">
+              <dt>Context</dt><dd>The XML feeds were deeply nested and versioned, each with an XSD. Inference has to scan the data before it can parse it, and it guesses types from whatever sample it sees.</dd>
+              <dt>Decision</dt><dd>Generate case classes from each XSD with Scalaxb, parse every document with <code>scalaxb.fromXML</code>, and map the typed objects to flat rows. One pass over the data, and a mismatch between feed and XSD fails loudly at parse time.</dd>
+              <dt>Alternatives</dt><dd><code>spark-xml</code> with schema inference (an extra pass, and types drift between files: a field that is always numeric in one sample becomes a string in the next). <code>spark-xml</code> with a hand-written schema (no inference pass, but large nested <code>StructType</code>s to maintain by hand for every version).</dd>
+              <dt>Trade-off</dt><dd>Generated code to keep in sync with the XSDs. A new feed version means regenerating classes and redeploying. I accepted that because the XSD is the contract anyway.</dd>
+            </dl>
+          </div>
+          <!-- VERIFY: spark-xml inference was the approach being replaced or considered -->
+
+          <div class="decision">
+            <div class="decision-head"><span class="decision-id">D-02</span><h3>Port Spark first, translate SQL second, one wave at a time</h3></div>
+            <dl class="decision-body">
+              <dt>Context</dt><dd>Changing the Spark code, the SQL engine and the scheduler in one step makes any mismatch hard to trace.</dd>
+              <dt>Decision</dt><dd>Group jobs into waves by dependency. In each wave, port the Spark-Scala jobs to Databricks with as few logic changes as possible, then translate the Impala SQL that reads their output. Prove each wave before starting the next (section 07).</dd>
+              <dt>Alternatives</dt><dd>Rewrite everything as BigQuery SQL (fewer engines, but a full rewrite of tested Scala logic). Big-bang cutover (shorter, but no way to compare outputs before going live).</dd>
+              <dt>Trade-off</dt><dd>Two platforms to run and pay for during the migration, and two copies of each job's output to keep in step until cutover.</dd>
+            </dl>
+          </div>
+          <!-- VERIFY: migration was done in dependency-ordered waves -->
+
+          <div class="decision">
+            <div class="decision-head"><span class="decision-id">D-03</span><h3>Validation as a standalone, config-driven module</h3></div>
+            <dl class="decision-body">
+              <dt>Context</dt><dd>The same kinds of business rules applied across many tables. Checks written inside each job are hard to review as a set, and a migration copies them unevenly.</dd>
+              <dt>Decision</dt><dd>Pull the checks into one Spark-SQL module. Each rule is a SQL predicate in config with a severity (<code>warn</code> or <code>fail</code>). The module runs any table's rules, writes the results, and stops promotion when a <code>fail</code> rule is broken.</dd>
+              <dt>Alternatives</dt><dd>Assertions inside each job (fast to add, impossible to review as a set). A third-party data quality tool (another dependency to approve and run on the client's platform).</dd>
+              <dt>Trade-off</dt><dd>Every rule has to be expressible in SQL. Cross-table checks work as joins, but they are longer and harder to review than one-line predicates.</dd>
+            </dl>
+          </div>
+          <!-- VERIFY: rule format (SQL predicate + warn/fail severity), whether a failed rule blocked promotion, and the reason it was built standalone -->
+
+          <div class="code-block">
+            <div class="code-block-header"><span>rules.yaml · validation config (names illustrative)</span></div>
+            <pre><code>table: raw.policy_coverage
+rules:
+  - id: policy_number_present
+    check: policy_number IS NOT NULL
+    severity: fail                  # stop promotion to curated
+  - id: premium_non_negative
+    check: premium &gt;= 0
+    severity: fail
+  - id: effective_before_expiry
+    check: effective_date &lt;= expiry_date
+    severity: warn                  # record, don't block
+  - id: known_province
+    check: province IN ('ON','QC','AB','BC','NB','NS','PE','NL','MB','SK','YT','NT','NU')
+    severity: warn</code></pre>
+          </div>
+          <!-- VERIFY: rule config format; this example is illustrative -->
+
+          <div class="decision">
+            <div class="decision-head"><span class="decision-id">D-04</span><h3>Keep the IBM MQ contract fixed with a Java publisher that reads BigQuery</h3></div>
+            <dl class="decision-body">
+              <dt>Context</dt><dd>Downstream systems consumed messages from IBM MQ. They were owned by other teams with their own release cycles.</dd>
+              <dt>Decision</dt><dd>Keep queues and message format exactly as they were. A Java module reads the outbound BigQuery table, builds each message in the existing format, and sends it with the IBM MQ JMS client. Consumers see no difference between a message from Cloudera and one from GCP.</dd>
+              <dt>Alternatives</dt><dd>Move consumers to Pub/Sub (cleaner on GCP, but every consumer team would have had to change and test on our timeline). Publish from Spark (no mature IBM MQ sink, and a failed task can resend part of a batch).</dd>
+              <dt>Trade-off</dt><dd>One more component outside Spark to build, deploy and monitor. Java was the natural choice because IBM's MQ client libraries are Java-first.</dd>
+            </dl>
+          </div>
+          <!-- VERIFY: Pub/Sub was considered and rejected; Java publisher used the IBM MQ JMS client and reused the existing message format -->
+        </section>
+
+        <section class="cs-section" id="ingestion">
+          <h2><span class="num">05</span>Deep dive: typed XML ingestion</h2>
+          <p>Scalaxb reads an XSD and generates a Scala case class for every complex type, plus the code to parse XML into them. The ingestion job then only has to read each document, call the generated parser, and map the result to flat rows. Everything after that is a normal Spark <code>Dataset</code>.</p>
+
+          <div class="code-block">
+            <div class="code-block-header"><span>PolicyIngest.scala · simplified, names illustrative</span></div>
+            <pre><code>import scala.util.{Failure, Success, Try}
+import scala.xml.XML
+import org.apache.spark.sql.{Dataset, SparkSession}
+import generated.policy._   // case classes + XMLFormats, generated from policy.xsd
+
+final case class CoverageRow(policyNumber: String, versionNo: Int, province: String,
+                             coverageCode: String, premium: BigDecimal, sourceFile: String)
+final case class Reject(sourceFile: String, error: String)
+
+def parse(spark: SparkSession, path: String): (Dataset[CoverageRow], Dataset[Reject]) = {
+  import spark.implicits._
+
+  val parsed = spark.sparkContext
+    .wholeTextFiles(path)                        // (file, xml): one policy document per file
+    .map { case (file, xml) =&gt;
+      Try(scalaxb.fromXML[PolicyType](XML.loadString(xml))) match {
+        case Success(p) =&gt;
+          Right(p.coverages.coverage.map { c =&gt;
+            CoverageRow(p.policyNumber, p.versionNo, p.province, c.code, c.premium, file)
+          })
+        case Failure(e) =&gt; Left(Reject(file, e.getMessage))
+      }
+    }
+    .cache()
+
+  val rows    = parsed.flatMap { case Right(rs) =&gt; rs; case Left(_) =&gt; Nil }.toDS()
+  val rejects = parsed.flatMap { case Left(r) =&gt; Seq(r); case Right(_) =&gt; Nil }.toDS()
+  (rows, rejects)
+}
+
+// rows.write.format("bigquery")
+//   .option("table", "raw.policy_coverage")
+//   .option("temporaryGcsBucket", tmpBucket)
+//   .mode("append").save()</code></pre>
+          </div>
+          <!-- VERIFY: one document per file (wholeTextFiles) vs. large multi-record files; rejects handling; spark-bigquery connector with indirect write -->
+
+          <h3>Where the 80% came from</h3>
+          <p>Compared with the previous ingestion path for the same feeds, the runtime dropped by 80%. Most of it came from doing less work, not from bigger clusters:</p>
+          <ul class="cs-list">
+            <li><strong>One pass instead of two.</strong> There is no schema-inference scan before parsing. Each file is read once.</li>
+            <li><strong>No string-typed middle layer.</strong> Values come out of the parser already typed, so there is no cast-and-clean step over wide string columns afterwards.</li>
+            <li><strong>Flatten once, in code.</strong> Nested coverages map straight to rows in the same function, instead of repeated <code>explode</code> calls over nested struct columns.</li>
+            <li><strong>Bad files don't stop the load.</strong> A document that doesn't match the XSD becomes a reject row with the error. The rest of the batch still lands, and nobody has to re-run the whole day.</li>
+          </ul>
+          <!-- VERIFY: what the 80% baseline was (previous ingestion path) and that these were the main causes -->
+        </section>
+
+        <section class="cs-section" id="sql">
+          <h2><span class="num">06</span>Impala → BigQuery: translation and the 60%</h2>
+          <p>Most Impala SQL runs on BigQuery after small edits. The risk is in the queries that run without errors but return different results. These were the differences I checked for in every translated job:</p>
+
+          <div class="results-table-wrap">
+            <table class="results-table">
+              <thead><tr><th>Area</th><th>Impala</th><th>BigQuery</th></tr></thead>
+              <tbody>
+                <tr><td>Null handling</td><td><code>NVL(a, b)</code>, <code>ZEROIFNULL(x)</code></td><td><code>IFNULL(a, b)</code>, <code>COALESCE(x, 0)</code></td></tr>
+                <tr><td>Date truncation</td><td><code>TRUNC(ts, 'MM')</code>, <code>DATE_TRUNC('month', ts)</code></td><td><code>TIMESTAMP_TRUNC(ts, MONTH)</code> / <code>DATE_TRUNC(d, MONTH)</code>. Argument order is reversed.</td></tr>
+                <tr><td>Epoch conversion</td><td><code>unix_timestamp(ts)</code>, <code>from_unixtime(n)</code> (returns a string)</td><td><code>UNIX_SECONDS(ts)</code>, <code>TIMESTAMP_SECONDS(n)</code> (returns a timestamp; format explicitly if a string is expected)</td></tr>
+                <tr><td>Timestamp type</td><td><code>TIMESTAMP</code> has no time zone</td><td><code>DATETIME</code> is the zone-less match. <code>TIMESTAMP</code> is a UTC instant, so mapping to it can shift values.</td></tr>
+                <tr><td>Partition overwrite</td><td><code>INSERT OVERWRITE t PARTITION (dt='…') SELECT …</code></td><td><code>MERGE</code>, or <code>DELETE</code> + <code>INSERT</code> scoped to the partition in one transaction</td></tr>
+                <tr><td>Decimal precision</td><td><code>DECIMAL(38, s)</code></td><td><code>NUMERIC</code> holds 38 digits with at most 9 after the point. Wider scale or more than 29 integer digits needs <code>BIGNUMERIC</code>.</td></tr>
+                <tr><td>Bad casts</td><td><code>CAST('abc' AS INT)</code> returns <code>NULL</code></td><td><code>CAST</code> fails the query. Use <code>SAFE_CAST</code> where Impala relied on the <code>NULL</code>.</td></tr>
+                <tr><td>Semi / anti joins</td><td><code>LEFT SEMI JOIN</code>, <code>LEFT ANTI JOIN</code></td><td><code>WHERE EXISTS</code>, <code>WHERE NOT EXISTS</code></td></tr>
+                <tr><td>Regex groups</td><td><code>regexp_extract(s, p, 2)</code> picks a group by index</td><td><code>REGEXP_EXTRACT(s, p)</code> allows one capturing group. Make the others non-capturing with <code>(?:…)</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="code-block">
+            <div class="code-block-header"><span>monthly_premium.sql · Impala → BigQuery (simplified, names illustrative)</span></div>
+            <pre><code>-- Impala (before)
+INSERT OVERWRITE TABLE rpt.monthly_premium PARTITION (load_month='2023-06')
+SELECT p.policy_number,
+       TRUNC(p.effective_ts, 'MM')        AS eff_month,
+       ZEROIFNULL(SUM(c.premium))         AS premium
+FROM   cur.policy p
+LEFT SEMI JOIN cur.active_policy a ON a.policy_number = p.policy_number
+JOIN   cur.coverage c ON c.policy_number = p.policy_number
+WHERE  c.load_month = '2023-06'                -- partition column (string)
+GROUP  BY 1, 2;
+
+-- BigQuery (after)
+BEGIN TRANSACTION;
+DELETE FROM rpt.monthly_premium WHERE load_month = DATE '2023-06-01';
+INSERT INTO rpt.monthly_premium (policy_number, eff_month, premium, load_month)
+SELECT p.policy_number,
+       DATETIME_TRUNC(p.effective_ts, MONTH) AS eff_month,   -- DATETIME, as in Impala
+       COALESCE(SUM(c.premium), 0)           AS premium,
+       DATE '2023-06-01'                     AS load_month
+FROM   cur.policy p
+JOIN   cur.coverage c ON c.policy_number = p.policy_number
+WHERE  EXISTS (SELECT 1 FROM cur.active_policy a WHERE a.policy_number = p.policy_number)
+  AND  c.load_month = DATE '2023-06-01'           -- DATE partition: pruned, not scanned
+GROUP  BY 1, 2;
+COMMIT TRANSACTION;</code></pre>
+          </div>
+
+          <h3>Where the 60% came from</h3>
+          <p>Translation gets the results right. The speed came from rewriting jobs to suit how BigQuery reads data:</p>
+          <ul class="cs-list">
+            <li><strong>Partitioning and clustering.</strong> Curated tables are partitioned by date and clustered on the keys that jobs filter and join on, so BigQuery reads fewer blocks.</li>
+            <li><strong>Partition filters in every query.</strong> Jobs filter on the partition column directly. Tables that are always read by date can require a partition filter, so a full scan fails instead of running slowly.</li>
+            <li><strong>No <code>SELECT *</code>.</strong> BigQuery is columnar and charges by bytes read, so selecting only the needed columns cuts both runtime and cost.</li>
+            <li><strong>Window functions instead of self-joins.</strong> "Latest record per key" patterns that joined a table to its own aggregate became <code>QUALIFY ROW_NUMBER() OVER (…) = 1</code>, one scan instead of two.</li>
+          </ul>
+          <!-- VERIFY: these four changes were the main source of the 60% -->
+        </section>
+
+        <section class="cs-section" id="waves">
+          <h2><span class="num">07</span>How each wave was proven</h2>
+          <p>A migrated job wasn't done when it ran. It was done when its output matched the Cloudera job it replaced, on the same inputs, for long enough to trust it.</p>
+
+          <figure class="diagram compact">
+            <div class="diagram-scroll">
+<!--DG:definity-waves-->
+<svg viewBox="0 0 820 214" role="img" aria-labelledby="definity-waves-title definity-waves-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="definity-waves-title">Migration process for one wave</title>
+<desc id="definity-waves-desc">Each wave moves a group of related jobs: inventory and dependency mapping, translation of Spark code and Impala SQL, a parallel run on both platforms, and a data diff of counts, aggregates and row hashes. A mismatch sends the job back to translation; a match leads to cutover and then decommissioning the Cloudera job.</desc>
+<defs><marker id="definity-waves-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead"/></marker><marker id="definity-waves-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead soft"/></marker><marker id="definity-waves-gov" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead gov"/></marker><marker id="definity-waves-ops" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead ops"/></marker><marker id="definity-waves-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead warn"/></marker></defs>
+<g class="dg-zone ingest"><rect x="6" y="8" width="808" height="198" rx="14"/><text class="dg-k" x="20" y="30">One wave · a group of related jobs, repeated until done</text></g>
+<path class="dg-flow anim" d="M 135 91 L 153 91" marker-end="url(#definity-waves-main)"/>
+<path class="dg-flow anim" d="M 269 91 L 287 91" marker-end="url(#definity-waves-main)"/>
+<path class="dg-flow anim" d="M 403 91 L 421 91" marker-end="url(#definity-waves-main)"/>
+<path class="dg-flow anim" d="M 537 91 L 555 91" marker-end="url(#definity-waves-main)"/>
+<path class="dg-flow anim" d="M 671 91 L 689 91" marker-end="url(#definity-waves-main)"/>
+<path class="dg-flow warn" d="M 479 136 L 479 170 L 211 170 L 211 136" marker-end="url(#definity-waves-warn)"/>
+<g class="dg-node source"><rect x="19" y="46" width="116" height="90" rx="10"/><text class="dg-k" x="31" y="70">Plan</text><text class="dg-t" x="31" y="90">Inventory</text><text class="dg-s" x="31" y="106">jobs · tables</text><text class="dg-s" x="31" y="122">dependency map</text></g>
+<g class="dg-node ingest"><rect x="153" y="46" width="116" height="90" rx="10"/><text class="dg-k" x="165" y="70">Build</text><text class="dg-t" x="165" y="90">Translate</text><text class="dg-s" x="165" y="106">port Spark jobs</text><text class="dg-s" x="165" y="122">Impala → BQ SQL</text></g>
+<g class="dg-node ingest"><rect x="287" y="46" width="116" height="90" rx="10"/><text class="dg-k" x="299" y="70">Prove</text><text class="dg-t" x="299" y="90">Parallel run</text><text class="dg-s" x="299" y="106">both platforms</text><text class="dg-s" x="299" y="122">same inputs</text></g>
+<g class="dg-node gov"><rect x="421" y="46" width="116" height="90" rx="10"/><text class="dg-k" x="433" y="70">Compare</text><text class="dg-t" x="433" y="90">Data diff</text><text class="dg-s" x="433" y="106">counts · sums</text><text class="dg-s" x="433" y="122">row hashes</text></g>
+<g class="dg-node serve solid"><rect x="555" y="46" width="116" height="90" rx="10"/><text class="dg-k" x="567" y="70">Switch</text><text class="dg-t" x="567" y="90">Cutover</text><text class="dg-s" x="567" y="106">new DAGs live</text><text class="dg-s" x="567" y="122">old jobs paused</text></g>
+<g class="dg-node source"><rect x="689" y="46" width="116" height="90" rx="10"/><text class="dg-k" x="701" y="70">Retire</text><text class="dg-t" x="701" y="90">Decommission</text><text class="dg-s" x="701" y="106">Cloudera jobs</text><text class="dg-s" x="701" y="122">and tables</text></g>
+<rect class="dg-label-bg" x="524" y="141" width="44" height="16" rx="4"/><text class="dg-label" x="546" y="153" text-anchor="middle">match</text>
+<rect class="dg-label-bg" x="262.2" y="159" width="165.6" height="16" rx="4"/><text class="dg-label" x="345" y="171" text-anchor="middle">mismatch: fix and re-run</text>
+<g class="dg-step"><circle cx="133" cy="48" r="11"/><text x="133" y="52" text-anchor="middle">1</text></g>
+<g class="dg-step"><circle cx="267" cy="48" r="11"/><text x="267" y="52" text-anchor="middle">2</text></g>
+<g class="dg-step"><circle cx="401" cy="48" r="11"/><text x="401" y="52" text-anchor="middle">3</text></g>
+<g class="dg-step"><circle cx="535" cy="48" r="11"/><text x="535" y="52" text-anchor="middle">4</text></g>
+<g class="dg-step"><circle cx="669" cy="48" r="11"/><text x="669" y="52" text-anchor="middle">5</text></g>
+<g class="dg-step"><circle cx="803" cy="48" r="11"/><text x="803" y="52" text-anchor="middle">6</text></g>
+</svg>
+<!--/DG:definity-waves-->
+            </div>
+            <figcaption><span><b>Figure 2.</b> The loop each wave went through. A diff mismatch goes back to translation, never forward to cutover.</span></figcaption>
+          </figure>
+
+          <ol class="cs-list">
+            <li><strong>Inventory.</strong> List the jobs, the tables they read and write, and who consumes the output. The dependency map decides which jobs move together.</li>
+            <li><strong>Translate.</strong> Port the Spark-Scala code to Databricks and translate the Impala SQL that depends on it.</li>
+            <li><strong>Parallel run.</strong> Run old and new side by side on the same input files.</li>
+            <li><strong>Data diff.</strong> Compare row counts, column aggregates (sums, min / max, distinct counts) and row-level hashes. To keep hashes comparable, both outputs are read into Spark and hashed with the same function, rather than mixing Impala's and BigQuery's hash functions.</li>
+            <li><strong>Cutover.</strong> When diffs are clean, enable the Composer DAGs and pause the Cloudera jobs.</li>
+            <li><strong>Decommission.</strong> Remove the old jobs and tables once nothing reads them.</li>
+          </ol>
+          <!-- VERIFY: parallel runs and data diffs were done this way (counts, aggregates, row hashes computed in Spark), and how long jobs ran in parallel before cutover -->
+        </section>
+
+        <section class="cs-section" id="results">
+          <h2><span class="num">08</span>Results</h2>
+          <div class="results-table-wrap">
+            <table class="results-table">
+              <thead><tr><th>Outcome</th><th>Result</th><th>How it was measured</th></tr></thead>
+              <tbody>
+                <tr><td>XML / JSON ingestion runtime</td><td class="good">−80%</td><td>End-to-end runtime for the same feeds, previous ingestion path vs. the Scalaxb framework</td></tr>
+                <tr><td>SQL job runtime</td><td class="good">−60%</td><td>Runtime of translated and tuned BigQuery jobs vs. the original Impala jobs on Cloudera</td></tr>
+                <tr><td>Downstream consumers</td><td class="good">No changes</td><td>Same IBM MQ queues and message format before and after cutover</td></tr>
+                <tr><td>Spark-Scala jobs</td><td class="good">On Databricks (GCP)</td><td>Ported from Cloudera and scheduled in Cloud Composer</td></tr>
+                <tr><td>AWS sources</td><td class="good">In BigQuery</td><td>CSV and RDBMS data loaded through the Spark-Scala framework</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <!-- VERIFY: results-table rows "No changes" for consumers and baseline for the 80% -->
+          <p>See also: the <a class="inline" href="../frameworks.html#validation">validation framework</a> page, which covers the rules-as-config approach in more detail.</p>
+        </section>
+
+        <section class="cs-section" id="retro">
+          <h2><span class="num">09</span>Retrospective</h2>
+          <div class="retro-grid">
+            <div class="retro-card keep">
+              <h4>What I'd keep</h4>
+              <ul>
+                <li>Generated types from XSDs. The XSD is the contract, so the parser should come from it.</li>
+                <li>Proving every wave with a parallel run and a data diff before cutover.</li>
+                <li>Holding the MQ contract fixed, which kept other teams out of the critical path.</li>
+              </ul>
+            </div>
+            <div class="retro-card change">
+              <h4>What I'd do differently</h4>
+              <ul>
+                <li>Regenerate Scalaxb classes in CI on every XSD change, with a test against sample files, so new feed versions never reach production first.</li>
+                <li>Start SQL translation with an automated translator (BigQuery's SQL translation service supports Impala) and spend people's time on the semantic differences above.</li>
+                <li>Build the diff tooling as a reusable, config-driven job before wave one, with results stored as tables.</li>
+              </ul>
+            </div>
+          </div>
+
+          <h3>Stack</h3>
+          <div class="stack-groups">
+            <div class="stack-group"><h4>Legacy</h4><div class="tags"><span class="tag">Cloudera</span><span class="tag">HDFS</span><span class="tag">Impala</span></div></div>
+            <div class="stack-group"><h4>Compute</h4><div class="tags"><span class="tag">Spark-Scala</span><span class="tag">Databricks on GCP</span><span class="tag">Scalaxb</span><span class="tag">Spark-SQL</span></div></div>
+            <div class="stack-group"><h4>Storage &amp; SQL</h4><div class="tags"><span class="tag">GCS</span><span class="tag">BigQuery</span></div></div>
+            <div class="stack-group"><h4>Orchestrate &amp; publish</h4><div class="tags"><span class="tag">Cloud Composer</span><span class="tag">Java</span><span class="tag">IBM MQ</span></div></div>
+          </div>
+          <p style="margin-top: 24px; font-size: 0.85rem; color: var(--muted);">Diagrams and code are simplified and use illustrative table and field names. Client-confidential details are left out.</p>
+        </section>
+      </article>
+
+      <nav class="cs-pager" aria-label="More case studies">
+        <a href="sbi-lakehouse.html"><span class="dir">← Previous case study</span><span class="ttl">Greenfield Lakehouse on Cloudera</span></a>
+        <a class="next" href="realtime-propensity.html"><span class="dir">Next case study →</span><span class="ttl">Real-time Propensity Scoring</span></a>
+      </nav>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>© 2026 Aditya Shashank Chavan. Built with care.</p>
+        <div class="footer-links">
+          <a href="../experience.html">Experience</a>
+          <a href="../architecture.html">Architecture</a>
+          <a href="../frameworks.html">Frameworks</a>
+          <a href="../../knowledge/index.html">Knowledge Base</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="../../js/main.js"></script>
+    <script src="../../js/case-study.js"></script>
+  </body>
+</html>

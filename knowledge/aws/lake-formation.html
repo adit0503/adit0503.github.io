@@ -11,6 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="../../css/styles.css" />
     <link rel="stylesheet" href="../../css/knowledge.css" />
+    <link rel="stylesheet" href="../../css/architecture.css" />
     <noscript><style>.animate-in{opacity:1!important;transform:none!important;}</style></noscript>
     <script>(function(){var t=localStorage.getItem('theme')||(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);})();</script>
   </head>
@@ -22,6 +23,7 @@
           <a href="../../index.html">Home</a>
           <a href="../../pages/experience.html">Experience</a>
           <a href="../../pages/projects.html">Projects</a>
+          <a href="../../pages/architecture.html">Architecture</a>
           <a href="../../pages/skills.html">Skills</a>
           <a class="active" href="../index.html">Knowledge Base</a>
         </nav>
@@ -75,6 +77,8 @@
         </nav>
 
         <div class="article-content">
+          <div class="applied"><span class="applied-k">In production</span><p>Lake Formation tags driven from a table registry, so new PII tables are protected the moment they land. <a href="../../pages/case-studies/kotak-cdc-lakehouse.html#governance">See how →</a></p></div>
+
           <h2 id="what-lf-adds">What Lake Formation Adds on Top of IAM</h2>
 
           <p>Without Lake Formation, data lake access control relies on S3 IAM policies — which operate at the object/prefix level. This creates fundamental problems for analytics governance:</p>

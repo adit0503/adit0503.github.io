@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Case Study: Real-time Purchase Propensity Features — Aditya Shashank Chavan</title>
+    <meta name="description" content="How I built Spark Streaming jobs on EMR that turn Kafka (Amazon MSK) events into per-session features for a LightGBM purchase propensity model, plus AWS DMS CDC from MySQL into Hive for the offline side." />
+    <link rel="canonical" href="https://adit0503.github.io/pages/case-studies/realtime-propensity.html" />
+    <meta property="og:title" content="Scoring Purchase Intent in Real Time — Case Study" />
+    <meta property="og:description" content="Amazon MSK → Spark Streaming on EMR → session features → LightGBM scoring. Partitioning, offset commits, idempotent writes, and DMS CDC into Hive." />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://adit0503.github.io/pages/case-studies/realtime-propensity.html" />
+    <meta property="og:image" content="https://adit0503.github.io/img/og-card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/styles.css" />
+    <link rel="stylesheet" href="../../css/knowledge.css" />
+    <link rel="stylesheet" href="../../css/architecture.css" />
+    <noscript><style>.animate-in{opacity:1!important;transform:none!important;}</style></noscript>
+    <script>(function(){var t=localStorage.getItem('theme')||(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);})();</script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="../../index.html" class="logo">AC</a>
+        <nav class="top-nav" id="main-nav">
+          <a href="../../index.html">Home</a>
+          <a href="../experience.html">Experience</a>
+          <a href="../projects.html">Projects</a>
+          <a class="active" href="../architecture.html">Architecture</a>
+          <a href="../skills.html">Skills</a>
+          <a href="../education.html">Education</a>
+          <a href="../../knowledge/index.html">Knowledge Base</a>
+        </nav>
+        <div class="header-actions">
+          <button class="theme-toggle" id="theme-toggle" aria-label="Toggle theme">
+            <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+          </button>
+          <a class="btn btn-sm" href="mailto:adit0503@gmail.com?subject=Resume%20request&amp;body=Hi%20Aditya%2C%0A%0AI%20came%20across%20your%20portfolio%20and%20would%20like%20a%20copy%20of%20your%20resume.%0A%0AName%3A%0ACompany%3A%0ARole%20I%27m%20hiring%20for%3A%0A%0AThanks%2C">Request Resume</a>
+          <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+            <span></span><span></span><span></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="cs-hero">
+        <div class="container">
+          <nav class="cs-crumbs" aria-label="Breadcrumb">
+            <a href="../architecture.html">Architecture</a><span>/</span><span>Case study</span>
+          </nav>
+          <div class="cs-eyebrow">
+            <span class="tag">Real-time</span>
+            <span class="tag">Streaming</span>
+            <span class="tag">ML Features</span>
+          </div>
+          <h1 class="animate-in">Scoring purchase intent while the shopper is still on the site</h1>
+          <p class="cs-lede animate-in" style="--delay: 0.1s">Zineone's platform decides, during a live visit, whether to engage a shopper and how. One input to that decision is an early purchase propensity (EPP) score from a LightGBM model, and the model needs features built from what the shopper is doing right now. I built the Spark Streaming jobs that turn raw site events on Kafka into per-session features and trigger scoring, and the CDC pipeline that brings MySQL data into Hive for the offline side.</p>
+
+          <dl class="cs-facts animate-in" style="--delay: 0.15s">
+            <div><dt>Product</dt><dd>Real-time customer engagement platform</dd></div>
+            <div><dt>My role</dt><dd>Software Engineer, Big Data</dd></div>
+            <div><dt>Company</dt><dd>Zineone India Pvt Ltd</dd></div>
+            <div><dt>Period</dt><dd>Jan 2020 to Jul 2021</dd></div>
+            <div><dt>Scope</dt><dd>Streaming ingestion, feature pipelines, CDC</dd></div>
+          </dl>
+
+          <div class="cs-metrics animate-in" style="--delay: 0.2s">
+            <div class="cs-metric">
+              <span class="cs-metric-value">Live</span>
+              <span class="cs-metric-label">features per session</span>
+              <span class="cs-metric-how">Computed from the event stream while the visit is still in progress</span>
+            </div>
+            <div class="cs-metric">
+              <span class="cs-metric-value word">At-least-once</span>
+              <span class="cs-metric-label">delivery, idempotent scoring</span>
+              <span class="cs-metric-how">Offsets committed after output is written; replays overwrite instead of duplicating</span>
+            </div>
+            <div class="cs-metric">
+              <span class="cs-metric-value">CDC</span>
+              <span class="cs-metric-label">MySQL → Hive via DMS</span>
+              <span class="cs-metric-how">One full load, then ongoing changes from the binlog. No nightly dumps</span>
+            </div>
+            <div class="cs-metric">
+              <span class="cs-metric-value">1</span>
+              <span class="cs-metric-label">definition per feature</span>
+              <span class="cs-metric-how">The same feature code runs in the stream and in training-set builds</span>
+              <!-- VERIFY: confirm feature logic was actually shared between the streaming job and the training pipeline -->
+            </div>
+          </div>
+
+          <nav class="cs-toc" aria-label="On this page">
+            <a href="#context">Context</a>
+            <a href="#requirements">Requirements</a>
+            <a href="#architecture">Architecture</a>
+            <a href="#decisions">Key decisions</a>
+            <a href="#delivery">Offsets &amp; delivery</a>
+            <a href="#cdc">CDC into Hive</a>
+            <a href="#results">Results</a>
+            <a href="#retro">Retrospective</a>
+          </nav>
+        </div>
+      </section>
+
+      <article class="cs-body">
+
+        <section class="cs-section" id="context">
+          <h2><span class="num">01</span>Context &amp; problem</h2>
+          <p>An online shopping visit is short. If a shopper is likely to buy, an engagement platform wants to know while they are still browsing, not in tomorrow's batch report. Zineone's EPP model estimates that likelihood early in a session. It is only as useful as its inputs, and its most predictive inputs describe the current session: what the shopper viewed, how long they stayed, whether they added to cart, how recently they acted.</p>
+          <p>That turns a modelling problem into a data engineering one:</p>
+          <ul class="cs-list">
+            <li><strong>Freshness.</strong> Features have to be computed from events as they arrive, and the score has to be ready while the session is live.</li>
+            <li><strong>Correctness under failure.</strong> Streaming jobs restart: deploys, node loss, broker maintenance. A restart must not lose events, and it must not count the same event twice in a session's features.</li>
+            <li><strong>Training data that matches serving.</strong> The model is trained offline on historical sessions and on application data held in MySQL. If offline features are computed differently from online ones, the model sees different inputs in production than in training.</li>
+          </ul>
+          <p><strong>My part.</strong> I was a software engineer on the big data team. The platform and the model already existed. I built and ran the Spark Streaming jobs on EMR that consume Kafka topics and produce feature vectors for scoring, the feature extraction logic for the EPP model, and the AWS DMS pipeline from MySQL into S3-backed Hive tables. I also worked on the Amazon MSK side: topics, partitions, retention and consumer offsets.</p>
+        </section>
+
+        <section class="cs-section" id="requirements">
+          <h2><span class="num">02</span>Requirements &amp; constraints</h2>
+          <div class="req-grid">
+            <div class="req-card">
+              <h4>Functional</h4>
+              <ul>
+                <li>Consume web and app events from Kafka continuously</li>
+                <li>Keep per-session aggregates (views, dwell time, cart adds, recency) and emit a feature vector as new events arrive</li>
+                <li>Trigger the EPP scoring engine with fresh features for active sessions</li>
+                <li>Bring MySQL application data into S3-backed Hive tables, updates and deletes included</li>
+                <li>Give model training the same feature definitions the stream uses</li>
+              </ul>
+            </div>
+            <div class="req-card">
+              <h4>Non-functional</h4>
+              <ul>
+                <li>Score while the session is active, not after it ends</li>
+                <li>No lost events across restarts and deploys</li>
+                <li>Safe to replay: duplicates must not inflate features</li>
+                <li>Events for one session processed in order</li>
+                <li>No bulk extract load on the production MySQL database</li>
+                <li>Operable: consumer lag visible, enough retention to recover</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="cs-section" id="architecture">
+          <h2><span class="num">03</span>Architecture</h2>
+          <p>There are two paths. The <strong>online path</strong> runs continuously: events go into Kafka, Spark Streaming turns them into session features, and the scoring engine produces a propensity score the engagement layer can act on. The <strong>offline path</strong> runs on a schedule: MySQL changes flow into Hive through DMS, and training sets are built from those tables and archived events. The two meet in two places: the trained model artifact, and the feature code they share.</p>
+
+          <figure class="diagram wide">
+            <div class="diagram-scroll">
+<!--DG:zo-arch-->
+<svg viewBox="0 0 1100 492" role="img" aria-labelledby="zo-arch-title zo-arch-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="zo-arch-title">Real-time purchase propensity architecture</title>
+<desc id="zo-arch-desc">Online path: web and app events are produced to Amazon MSK topics keyed by session id, consumed by Spark Streaming on EMR, sessionized into a per-session feature vector and scored by the LightGBM early purchase propensity engine, which feeds the engagement decision. Offline path: MySQL changes are captured by AWS DMS into S3, exposed as Hive tables, combined with archived events into a training set and used to train the model artifact that the scoring engine loads. A reliability band covers offset commits, Spark checkpoints, topic retention, consumer lag and MSK broker management.</desc>
+<defs><marker id="zo-arch-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead"/></marker><marker id="zo-arch-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead soft"/></marker><marker id="zo-arch-gov" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead gov"/></marker><marker id="zo-arch-ops" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead ops"/></marker><marker id="zo-arch-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead warn"/></marker></defs>
+<g class="dg-zone ingest"><rect x="16" y="40" width="1068" height="132" rx="14"/><text class="dg-k" x="30" y="62">Online path · while the session is live</text></g>
+<g class="dg-zone "><rect x="16" y="196" width="1068" height="132" rx="14"/><text class="dg-k" x="30" y="218">Offline path · CDC and training</text></g>
+<g class="dg-zone ops"><rect x="16" y="344" width="1068" height="132" rx="14"/><text class="dg-k" x="30" y="366">Reliability</text></g>
+<path class="dg-flow anim" d="M 180 111 L 208 111" marker-end="url(#zo-arch-main)"/>
+<path class="dg-flow anim" d="M 358 111 L 386 111" marker-end="url(#zo-arch-main)"/>
+<path class="dg-flow anim" d="M 536 111 L 564 111" marker-end="url(#zo-arch-main)"/>
+<path class="dg-flow anim" d="M 714 111 L 742 111" marker-end="url(#zo-arch-main)"/>
+<path class="dg-flow anim" d="M 892 111 L 920 111" marker-end="url(#zo-arch-main)"/>
+<path class="dg-flow anim" d="M 180 267 L 208 267" marker-end="url(#zo-arch-main)"/>
+<path class="dg-flow anim" d="M 358 267 L 386 267" marker-end="url(#zo-arch-main)"/>
+<path class="dg-flow anim" d="M 536 267 L 564 267" marker-end="url(#zo-arch-main)"/>
+<path class="dg-flow anim" d="M 714 267 L 742 267" marker-end="url(#zo-arch-main)"/>
+<path class="dg-flow anim" d="M 892 267 L 920 267" marker-end="url(#zo-arch-main)"/>
+<path class="dg-flow soft" d="M 298 156 L 298 184 L 420 184 L 420 222" marker-end="url(#zo-arch-soft)"/>
+<path class="dg-flow soft" d="M 690 156 L 690 184 L 770 184 L 770 222"/>
+<path class="dg-flow anim" d="M 990 222 L 990 184 L 830 184 L 830 156" marker-end="url(#zo-arch-main)"/>
+<g class="dg-node source"><rect x="30" y="66" width="150" height="90" rx="10"/><text class="dg-k" x="42" y="90">Clickstream</text><text class="dg-t" x="42" y="110">Web / app events</text><text class="dg-s" x="42" y="126">page views · clicks</text><text class="dg-s" x="42" y="142">cart adds</text></g>
+<g class="dg-node ingest"><rect x="208" y="66" width="150" height="90" rx="10"/><text class="dg-k" x="220" y="90">Amazon MSK</text><text class="dg-t" x="220" y="110">Event topics</text><text class="dg-s dg-m" x="220" y="126">key: session_id</text><text class="dg-s" x="220" y="142">replay retention</text></g>
+<g class="dg-node ingest"><rect x="386" y="66" width="150" height="90" rx="10"/><text class="dg-k" x="398" y="90">Spark Streaming</text><text class="dg-t" x="398" y="110">Sessionize</text><text class="dg-s" x="398" y="126">EMR · micro-batch</text><text class="dg-s" x="398" y="142">state per session</text></g>
+<g class="dg-node silver"><rect x="564" y="66" width="150" height="90" rx="10"/><text class="dg-k" x="576" y="90">Features</text><text class="dg-t" x="576" y="110">Feature vector</text><text class="dg-s" x="576" y="126">views · dwell time</text><text class="dg-s" x="576" y="142">cart adds · recency</text></g>
+<g class="dg-node serve"><rect x="742" y="66" width="150" height="90" rx="10"/><text class="dg-k" x="754" y="90">EPP model</text><text class="dg-t" x="754" y="110">Scoring engine</text><text class="dg-s" x="754" y="126">LightGBM</text><text class="dg-s" x="754" y="142">propensity score</text></g>
+<g class="dg-node serve solid"><rect x="920" y="66" width="150" height="90" rx="10"/><text class="dg-k" x="932" y="90">Decision</text><text class="dg-t" x="932" y="110">Engagement</text><text class="dg-s" x="932" y="126">choose an action</text><text class="dg-s" x="932" y="142">or do nothing</text></g>
+<g class="dg-node source"><rect x="30" y="222" width="150" height="90" rx="10"/><text class="dg-k" x="42" y="246">Source</text><text class="dg-t" x="42" y="266">MySQL</text><text class="dg-s" x="42" y="282">app &amp; user data</text><text class="dg-s dg-m" x="42" y="298">binlog: ROW</text></g>
+<g class="dg-node ingest"><rect x="208" y="222" width="150" height="90" rx="10"/><text class="dg-k" x="220" y="246">CDC</text><text class="dg-t" x="220" y="266">AWS DMS</text><text class="dg-s" x="220" y="282">full load</text><text class="dg-s" x="220" y="298">+ ongoing changes</text></g>
+<g class="dg-node bronze"><rect x="386" y="222" width="150" height="90" rx="10"/><text class="dg-k" x="398" y="246">Landing</text><text class="dg-t" x="398" y="266">S3 change files</text><text class="dg-s dg-m" x="398" y="282">op · commit ts</text><text class="dg-s" x="398" y="298">per-table folders</text></g>
+<g class="dg-node silver"><rect x="564" y="222" width="150" height="90" rx="10"/><text class="dg-k" x="576" y="246">Tables</text><text class="dg-t" x="576" y="266">Hive on S3</text><text class="dg-s" x="576" y="282">current state</text><text class="dg-s" x="576" y="298">+ event history</text></g>
+<g class="dg-node gold"><rect x="742" y="222" width="150" height="90" rx="10"/><text class="dg-k" x="754" y="246">Offline</text><text class="dg-t" x="754" y="266">Training set</text><text class="dg-s" x="754" y="282">same feature code</text><text class="dg-s" x="754" y="298">purchase labels</text></g>
+<g class="dg-node gold"><rect x="920" y="222" width="150" height="90" rx="10"/><text class="dg-k" x="932" y="246">Model</text><text class="dg-t" x="932" y="266">Model training</text><text class="dg-s" x="932" y="282">LightGBM</text><text class="dg-s" x="932" y="298">versioned artifact</text></g>
+<g class="dg-node ops"><rect x="30" y="370" width="190" height="90" rx="10"/><text class="dg-k" x="42" y="394">Offsets</text><text class="dg-t" x="42" y="414">Commit after write</text><text class="dg-s" x="42" y="430">commitAsync per batch</text><text class="dg-s" x="42" y="446">per consumer group</text></g>
+<g class="dg-node ops"><rect x="243" y="370" width="190" height="90" rx="10"/><text class="dg-k" x="255" y="394">State</text><text class="dg-t" x="255" y="414">Spark checkpoints</text><text class="dg-s" x="255" y="430">session state</text><text class="dg-s" x="255" y="446">timeout ends sessions</text></g>
+<g class="dg-node ops"><rect x="456" y="370" width="190" height="90" rx="10"/><text class="dg-k" x="468" y="394">Replay</text><text class="dg-t" x="468" y="414">Topic retention</text><text class="dg-s" x="468" y="430">sized for recovery</text><text class="dg-s" x="468" y="446">time-based, per topic</text></g>
+<g class="dg-node ops"><rect x="669" y="370" width="190" height="90" rx="10"/><text class="dg-k" x="681" y="394">Health</text><text class="dg-t" x="681" y="414">Consumer lag</text><text class="dg-s" x="681" y="430">per partition</text><text class="dg-s" x="681" y="446">alert when it grows</text></g>
+<g class="dg-node ops"><rect x="882" y="370" width="190" height="90" rx="10"/><text class="dg-k" x="894" y="394">Cluster</text><text class="dg-t" x="894" y="414">MSK brokers</text><text class="dg-s" x="894" y="430">partitions · storage</text><text class="dg-s" x="894" y="446">replication · ISR</text></g>
+<rect class="dg-label-bg" x="311.4" y="173" width="95.2" height="16" rx="4"/><text class="dg-label" x="359" y="185" text-anchor="middle">event archive</text>
+<rect class="dg-label-bg" x="695.2" y="173" width="69.6" height="16" rx="4"/><text class="dg-label" x="730" y="185" text-anchor="middle">same code</text>
+<rect class="dg-label-bg" x="859.2" y="173" width="101.6" height="16" rx="4"/><text class="dg-label" x="910" y="185" text-anchor="middle">model artifact</text>
+<g class="dg-step"><circle cx="356" cy="68" r="11"/><text x="356" y="72" text-anchor="middle">1</text></g>
+<g class="dg-step"><circle cx="534" cy="68" r="11"/><text x="534" y="72" text-anchor="middle">2</text></g>
+<g class="dg-step"><circle cx="712" cy="68" r="11"/><text x="712" y="72" text-anchor="middle">3</text></g>
+<g class="dg-step"><circle cx="890" cy="68" r="11"/><text x="890" y="72" text-anchor="middle">4</text></g>
+<g class="dg-step"><circle cx="356" cy="224" r="11"/><text x="356" y="228" text-anchor="middle">5</text></g>
+<g class="dg-step"><circle cx="712" cy="224" r="11"/><text x="712" y="228" text-anchor="middle">6</text></g>
+<g class="dg-step"><circle cx="1068" cy="224" r="11"/><text x="1068" y="228" text-anchor="middle">7</text></g>
+<g class="dg-step"><circle cx="218" cy="372" r="11"/><text x="218" y="376" text-anchor="middle">8</text></g>
+</svg>
+<!--/DG:zo-arch-->
+            </div>
+            <figcaption>
+              <span><b>Figure 1.</b> Online scoring path, offline CDC and training path, and the reliability concerns around Kafka and Spark. Numbers match the walkthrough below.</span>
+              <span class="dg-legend">
+                <span style="--c: var(--dg-ingest)"><i></i>Stream &amp; compute</span>
+                <span style="--c: var(--dg-bronze)"><i></i>Raw landing</span>
+                <span style="--c: var(--dg-silver)"><i></i>Tables &amp; features</span>
+                <span style="--c: var(--dg-gold)"><i></i>Training</span>
+                <span style="--c: var(--dg-serve)"><i></i>Scoring</span>
+                <span style="--c: var(--dg-ops)"><i></i>Reliability</span>
+              </span>
+            </figcaption>
+          </figure>
+
+          <ol class="steps">
+            <li><strong>Events into MSK.</strong> Page views, clicks and cart events from web and app clients are produced to Amazon MSK topics with the session id as the message key. Kafka's default partitioner hashes the key, so every event of a session lands in the same partition, in order.</li>
+            <!-- VERIFY: message key was session_id (not user_id or visitor id), and which service produced the events -->
+            <li><strong>Spark Streaming on EMR.</strong> A direct Kafka stream reads each partition as one Spark task per micro-batch. Events are parsed and validated, and malformed records are dropped and counted rather than failing the batch.</li>
+            <!-- VERIFY: handling of malformed events (drop + count vs. dead-letter topic) -->
+            <li><strong>Sessionize and aggregate.</strong> Per-session state holds running aggregates: page views, dwell time, cart adds, time since the last action. Each batch updates the state for the sessions it touched and emits their current feature vectors. Sessions that go quiet time out and their state is dropped.</li>
+            <li><strong>Score and act.</strong> The feature vector goes to the EPP scoring engine, which runs the LightGBM model and returns a propensity score. The engagement layer uses the score to choose an action, or to do nothing.</li>
+            <li><strong>CDC from MySQL.</strong> AWS DMS does one full load of the selected tables, then replicates ongoing changes by reading the MySQL binlog. Output lands in S3 as files per table, each change row tagged with its operation.</li>
+            <li><strong>Hive tables.</strong> External Hive tables sit over the DMS output, and a scheduled job rebuilds current-state tables from the change rows (section 06). Archived raw events sit next to them for history.</li>
+            <!-- VERIFY: raw events were archived from Kafka to S3 for training, and by what mechanism -->
+            <li><strong>Train and ship the model.</strong> Training sets combine historical session features, built with the same feature code as the stream, with purchase outcomes from the order data. The trained LightGBM model is versioned and loaded by the scoring engine.</li>
+            <!-- VERIFY: who owned model training (data science team?) and how artifacts reached the scoring engine -->
+            <li><strong>Reliability.</strong> Offsets are committed only after a batch's output is written. Spark checkpoints hold session state. Topic retention is long enough to replay after an outage, and consumer lag is watched per partition.</li>
+            <!-- VERIFY: session state kept with Spark stateful operators + checkpoints (vs. an external store such as Redis/HBase) -->
+          </ol>
+        </section>
+
+        <section class="cs-section" id="decisions">
+          <h2><span class="num">04</span>Key design decisions</h2>
+          <p>Not all of these were my calls. Some came with the platform and I worked within them. The reasoning below is what I took away from building and running the jobs.</p>
+          <!-- VERIFY: which of D-01..D-06 were Aditya's own decisions vs. inherited -->
+
+          <div class="decision">
+            <div class="decision-head"><span class="decision-id">D-01</span><h3>Partition topics by session id</h3></div>
+            <dl class="decision-body">
+              <dt>Context</dt><dd>Features are aggregates over one session. To compute them without a shuffle, all of a session's events should reach the same consumer task, in the order they happened.</dd>
+              <dt>Decision</dt><dd>Use the session id as the Kafka message key. Kafka guarantees order within a partition, and a key always maps to the same partition, so each session is read in order by exactly one task per batch.</dd>
+              <dt>Alternatives</dt><dd>No key (round-robin): even load, but a session's events scatter across partitions, so ordering is lost and every batch needs a shuffle to regroup them. User id as key: supports cross-session features, but long-lived users make hotter keys.</dd>
+              <dt>Trade-off</dt><dd>Hot keys. One very active session, often a bot, loads one partition while others sit idle. And partition count is effectively fixed: adding partitions changes which partition a key hashes to, which breaks per-session ordering during the change. So partitions are sized up front for growth.</dd>
+            </dl>
+          </div>
+          <!-- VERIFY: how hot keys / bot sessions were handled, if at all -->
+
+          <div class="decision">
+            <div class="decision-head"><span class="decision-id">D-02</span><h3>Pick the micro-batch interval from processing time, then cap batch size</h3></div>
+            <dl class="decision-body">
+              <dt>Context</dt><dd>A shorter batch interval means fresher scores. But each batch has fixed overhead (scheduling, state update, output writes, offset commit), and if a batch takes longer than the interval, batches queue and latency grows without bound.</dd>
+              <dt>Decision</dt><dd>Choose the shortest interval at which processing time stays clearly below the interval at peak traffic. Turn on backpressure and set a per-partition rate cap, so a burst or a catch-up after a restart produces bigger-but-bounded batches instead of one huge one.</dd>
+              <dt>Alternatives</dt><dd>A very short interval for the lowest latency (more overhead per event, more small output writes). A long interval for throughput (scores arrive after many sessions have already ended).</dd>
+              <dt>Trade-off</dt><dd>A fixed floor on latency. After an outage, the rate cap makes catch-up slower but keeps every batch predictable.</dd>
+            </dl>
+          </div>
+
+          <div class="code-block">
+            <div class="code-block-header"><span>spark-submit · the settings that bound each batch (values illustrative)</span></div>
+            <pre><code># adapt the ingest rate to how fast batches are actually processed
+--conf spark.streaming.backpressure.enabled=true
+# ceiling in records/sec per partition, which also bounds catch-up batches
+--conf spark.streaming.kafka.maxRatePerPartition=2000
+# finish the in-flight batch before stopping on deploy
+--conf spark.streaming.stopGracefullyOnShutdown=true</code></pre>
+          </div>
+          <!-- VERIFY: batch interval and rate settings actually used -->
+
+          <div class="decision">
+            <div class="decision-head"><span class="decision-id">D-03</span><h3>At-least-once delivery with idempotent writes, not end-to-end exactly-once</h3></div>
+            <dl class="decision-body">
+              <dt>Context</dt><dd>A streaming job will be restarted. Between "output written" and "offsets committed" there is always a window where a crash means the batch runs again.</dd>
+              <dt>Decision</dt><dd>Commit offsets only after the output write succeeds, so nothing is lost. Make the replay harmless: session state remembers the highest offset it has applied, and score rows are upserts per session that keep the newer offset (section 05).</dd>
+              <dt>Alternatives</dt><dd>Exactly-once by storing offsets in the same transaction as the output. It works, but it ties the offset store to the output store and needs a transactional sink.</dd>
+              <dt>Trade-off</dt><dd>Duplicates are possible before the idempotent step, so anything that reads the raw stream directly has to tolerate them.</dd>
+            </dl>
+          </div>
+
+          <div class="decision">
+            <div class="decision-head"><span class="decision-id">D-04</span><h3>Size topic retention for recovery, not just for normal lag</h3></div>
+            <dl class="decision-body">
+              <dt>Context</dt><dd>If a consumer is down longer than the topic's retention, the oldest unread events are deleted. On restart the committed offset no longer exists, and the consumer falls back to <code>auto.offset.reset</code>, which silently skips data.</dd>
+              <dt>Decision</dt><dd>Set time-based retention per topic to cover the longest outage we would want to recover from, plus time to reprocess. That also allows replaying a window after a bad deploy.</dd>
+              <dt>Alternatives</dt><dd>Short retention with a separate archive to S3 as the only replay source (cheaper broker storage, but slower and more complex recovery).</dd>
+              <dt>Trade-off</dt><dd>Broker storage on MSK grows with retention, multiplied by the replication factor. Retention is a cost lever, so it is set per topic.</dd>
+            </dl>
+          </div>
+          <!-- VERIFY: retention values / policy per topic -->
+
+          <div class="decision">
+            <div class="decision-head"><span class="decision-id">D-05</span><h3>One feature definition for streaming and training</h3></div>
+            <dl class="decision-body">
+              <dt>Context</dt><dd>Training/serving skew is the quiet failure in real-time ML. If "dwell time" is computed one way in the training SQL and another way in the stream, the model is evaluated on one distribution and served another.</dd>
+              <dt>Decision</dt><dd>Write each feature once, as code that takes a session's events and returns a value, and call it from both the streaming job and the training-set build.</dd>
+              <dt>Alternatives</dt><dd>Separate SQL for training and code for streaming (faster to start; drifts quietly).</dd>
+              <dt>Trade-off</dt><dd>Feature code has to work in two runtimes and be versioned with the model. A feature change means retraining before it ships.</dd>
+            </dl>
+          </div>
+          <!-- VERIFY: feature code sharing mechanism (shared library / module) between streaming and offline -->
+        </section>
+
+        <section class="cs-section" id="delivery">
+          <h2><span class="num">05</span>Deep dive: offsets and delivery semantics</h2>
+          <p>Most of the reliability in this system comes from three Kafka facts and one rule about when to commit. Order is guaranteed within a partition, not across partitions. A key always maps to the same partition while the partition count stays the same. Each consumer group tracks its own committed offsets. The rule: <strong>commit after the output is durable, never before.</strong></p>
+
+          <figure class="diagram compact">
+            <div class="diagram-scroll">
+<!--DG:zo-kafka-->
+<svg viewBox="0 0 820 380" role="img" aria-labelledby="zo-kafka-title zo-kafka-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="zo-kafka-title">Kafka partitioning and consumer group</title>
+<desc id="zo-kafka-desc">Events keyed by session id are hashed to one of four partitions, so each session stays ordered in one partition. A Spark Streaming consumer group reads them with one task per partition per batch. Scores are written first with an idempotent upsert, and only then are the batch offsets committed to the consumer offsets topic. A crash before the commit replays the batch.</desc>
+<defs><marker id="zo-kafka-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead"/></marker><marker id="zo-kafka-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead soft"/></marker><marker id="zo-kafka-gov" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead gov"/></marker><marker id="zo-kafka-ops" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead ops"/></marker><marker id="zo-kafka-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead warn"/></marker></defs>
+<g class="dg-zone source"><rect x="12" y="16" width="170" height="350" rx="14"/><text class="dg-k" x="26" y="38">Producers</text></g>
+<g class="dg-zone ingest"><rect x="206" y="16" width="262" height="350" rx="14"/><text class="dg-k" x="220" y="38">Topic · 4 partitions</text></g>
+<g class="dg-zone serve"><rect x="492" y="16" width="316" height="350" rx="14"/><text class="dg-k" x="506" y="38">Consumer group · Spark job</text></g>
+<path class="dg-flow anim" d="M 170 137 L 194 137"/>
+<path class="dg-flow anim" d="M 194 69 L 194 207"/>
+<path class="dg-flow anim" d="M 194 69 L 220 69" marker-end="url(#zo-kafka-main)"/>
+<path class="dg-flow anim" d="M 194 115 L 220 115" marker-end="url(#zo-kafka-main)"/>
+<path class="dg-flow anim" d="M 194 161 L 220 161" marker-end="url(#zo-kafka-main)"/>
+<path class="dg-flow anim" d="M 194 207 L 220 207" marker-end="url(#zo-kafka-main)"/>
+<path class="dg-flow anim" d="M 454 69 L 506 69" marker-end="url(#zo-kafka-main)"/>
+<path class="dg-flow anim" d="M 454 115 L 506 115" marker-end="url(#zo-kafka-main)"/>
+<path class="dg-flow anim" d="M 454 161 L 506 161" marker-end="url(#zo-kafka-main)"/>
+<path class="dg-flow anim" d="M 454 207 L 506 207" marker-end="url(#zo-kafka-main)"/>
+<path class="dg-flow soft" d="M 668 91 L 638 91" marker-end="url(#zo-kafka-soft)"/>
+<path class="dg-flow anim" d="M 638 195 L 668 195" marker-end="url(#zo-kafka-main)"/>
+<path class="dg-flow anim" d="M 732 240 L 732 262" marker-end="url(#zo-kafka-main)"/>
+<path class="dg-flow anim" d="M 506 307 L 454 307" marker-end="url(#zo-kafka-main)"/>
+<g class="dg-node source"><rect x="24" y="92" width="146" height="90" rx="10"/><text class="dg-k" x="36" y="116">Producer</text><text class="dg-t" x="36" y="136">Site events</text><text class="dg-s dg-m" x="36" y="152">key = session_id</text><text class="dg-s dg-m" x="36" y="168">murmur2(key) % N</text></g>
+<g class="dg-node source"><rect x="24" y="262" width="146" height="90" rx="10"/><text class="dg-k" x="36" y="286">Guarantee</text><text class="dg-t" x="36" y="306">Order per key</text><text class="dg-s" x="36" y="322">within a partition</text><text class="dg-s" x="36" y="338">none across them</text></g>
+<g class="dg-node ingest"><rect x="220" y="52" width="234" height="34" rx="8"/><text class="dg-t dg-m" x="234" y="73" style="font-size:12px">P0</text><text class="dg-s dg-m" x="270" y="73">A1  E1  A2  A3</text></g>
+<g class="dg-node ingest"><rect x="220" y="98" width="234" height="34" rx="8"/><text class="dg-t dg-m" x="234" y="119" style="font-size:12px">P1</text><text class="dg-s dg-m" x="270" y="119">B1  B2  B3</text></g>
+<g class="dg-node ingest"><rect x="220" y="144" width="234" height="34" rx="8"/><text class="dg-t dg-m" x="234" y="165" style="font-size:12px">P2</text><text class="dg-s dg-m" x="270" y="165">C1  F1  C2</text></g>
+<g class="dg-node ingest"><rect x="220" y="190" width="234" height="34" rx="8"/><text class="dg-t dg-m" x="234" y="211" style="font-size:12px">P3</text><text class="dg-s dg-m" x="270" y="211">D1  D2</text></g>
+<g class="dg-node ops"><rect x="220" y="290" width="234" height="34" rx="8"/><text class="dg-s dg-m" x="234" y="311">__consumer_offsets</text><text class="dg-k" x="442" y="311" text-anchor="end">group</text></g>
+<g class="dg-node ingest"><rect x="506" y="46" width="132" height="90" rx="10"/><text class="dg-k" x="518" y="70">Executor</text><text class="dg-t" x="518" y="90">Tasks P0 · P1</text><text class="dg-s" x="518" y="106">1 task each</text><text class="dg-s" x="518" y="122">per batch</text></g>
+<g class="dg-node ingest"><rect x="506" y="150" width="132" height="90" rx="10"/><text class="dg-k" x="518" y="174">Executor</text><text class="dg-t" x="518" y="194">Tasks P2 · P3</text><text class="dg-s" x="518" y="210">1 task each</text><text class="dg-s" x="518" y="226">per batch</text></g>
+<g class="dg-node ingest"><rect x="668" y="46" width="128" height="90" rx="10"/><text class="dg-k" x="680" y="70">Driver</text><text class="dg-t" x="680" y="90">Offset ranges</text><text class="dg-s" x="680" y="106">planned per batch</text><text class="dg-s dg-m" x="680" y="122">[from, until)</text></g>
+<g class="dg-node serve"><rect x="668" y="150" width="128" height="90" rx="10"/><text class="dg-k" x="680" y="174">Output</text><text class="dg-t" x="680" y="194">Write scores</text><text class="dg-s" x="680" y="210">upsert per session</text><text class="dg-s" x="680" y="226">newer offset wins</text></g>
+<g class="dg-node serve solid"><rect x="506" y="262" width="290" height="90" rx="10"/><text class="dg-k" x="518" y="286">After the write</text><text class="dg-t" x="518" y="306">Commit offsets</text><text class="dg-s dg-m" x="518" y="322">commitAsync(offsetRanges)</text><text class="dg-s" x="518" y="338">crash before this: batch replays</text></g>
+<g class="dg-step"><circle cx="794" cy="152" r="11"/><text x="794" y="156" text-anchor="middle">1</text></g>
+<g class="dg-step"><circle cx="794" cy="264" r="11"/><text x="794" y="268" text-anchor="middle">2</text></g>
+</svg>
+<!--/DG:zo-kafka-->
+            </div>
+            <figcaption><span><b>Figure 2.</b> Events keyed by session stay ordered in one partition. Each batch writes its output, then commits its offset ranges. Partition count and records are illustrative.</span></figcaption>
+          </figure>
+
+          <p>How the pieces fit:</p>
+          <ol class="cs-list">
+            <li><strong>One task per partition.</strong> With the direct Kafka stream, the driver plans each batch as an offset range per partition, <code>[from, until)</code>, and each range becomes one Spark task. Kafka's own consumer-group rebalancing is not involved; Spark decides the ranges.</li>
+            <li><strong>Auto-commit off.</strong> <code>enable.auto.commit=false</code>. If the consumer committed on a timer, it could mark events as read before their scores were written.</li>
+            <li><strong>Write, then commit.</strong> The batch writes its scores first. Only then are its offset ranges committed to the group. A crash in between replays the batch from the last committed offsets.</li>
+            <li><strong>Replays don't double count.</strong> One session lives in one partition, and offsets in a partition only go up. So each session's state keeps the highest offset it has applied, and events at or below it are skipped. Score rows are upserts per session that only replace a stored row with a newer offset.</li>
+          </ol>
+          <!-- VERIFY: per-session high-water-offset dedupe and conditional upsert were how idempotency was implemented -->
+
+          <div class="code-block">
+            <div class="code-block-header"><span>EppFeatureStream.scala · commit-after-output with the Kafka 0.10 direct stream (simplified)</span></div>
+            <pre><code>val kafkaParams = Map[String, Object](
+  "bootstrap.servers"  -&gt; mskBootstrapBrokers,
+  "key.deserializer"   -&gt; classOf[StringDeserializer],
+  "value.deserializer" -&gt; classOf[StringDeserializer],
+  "group.id"           -&gt; "epp-feature-stream",
+  "auto.offset.reset"  -&gt; "latest",
+  "enable.auto.commit" -&gt; (false: java.lang.Boolean)   // we commit, after the write
+)
+
+val stream = KafkaUtils.createDirectStream[String, String](
+  ssc, PreferConsistent, Subscribe[String, String](Seq("user-events"), kafkaParams))
+
+stream.foreachRDD { rdd =&gt;
+  // Only the RDD that comes straight from Kafka carries offset ranges,
+  // so read them before any transformation or shuffle.
+  val offsetRanges = rdd.asInstanceOf[HasOffsetRanges].offsetRanges
+
+  val scored = scoreSessions(rdd)   // parse, update state, build features, score
+  upsertScores(scored)              // per session_id; newer offset wins, replay = no-op
+
+  // Reached only if the write succeeded. A crash before this line replays the batch.
+  stream.asInstanceOf[CanCommitOffsets].commitAsync(offsetRanges)
+}</code></pre>
+          </div>
+          <p>The API that exposes <code>commitAsync</code> (<code>spark-streaming-kafka-0-10</code>) is Scala/Java only, which is why this sketch is in Scala even though most of my feature code was Python. If sessionization uses a stateful operator such as <code>mapWithState</code>, the offset ranges have to be captured from the source stream before the state step, because only the Kafka RDD carries them. Committed offsets also make consumer lag visible per partition with standard Kafka tooling.</p>
+          <!-- VERIFY: language split (Scala vs PySpark) for the streaming jobs, and how offsets were actually committed/stored -->
+
+          <h3>How I'd write it today</h3>
+          <p>Structured Streaming keeps the same contract with less code to get wrong. It records each micro-batch's offset range in its checkpoint before running the batch, so after a crash it re-runs the same <code>batch_id</code> over exactly the same events. That makes <code>(session_id, batch_id)</code> a stable idempotency key, which DStreams can't promise: after a restart there, batch boundaries are re-planned from the last committed offsets.</p>
+
+          <div class="code-block">
+            <div class="code-block-header"><span>epp_stream.py · the same contract in PySpark Structured Streaming</span></div>
+            <pre><code>from pyspark.sql import functions as F
+from epp_features import session_features   # the module the training build imports too
+
+raw = (spark.readStream.format("kafka")
+       .option("kafka.bootstrap.servers", MSK_BROKERS)
+       .option("subscribe", "user-events")
+       .load())
+
+events = raw.select(
+    F.col("key").cast("string").alias("session_id"),
+    "partition", "offset",
+    F.from_json(F.col("value").cast("string"), EVENT_SCHEMA).alias("e"))
+
+def score_batch(batch_df, batch_id):
+    # On recovery Spark re-runs this batch_id over the same offsets,
+    # so writes keyed by (session_id, batch_id) overwrite instead of duplicating.
+    scores = epp_score(session_features(batch_df))
+    upsert(scores.withColumn("batch_id", F.lit(batch_id)),
+           keys=["session_id", "batch_id"])
+
+(events.writeStream
+    .foreachBatch(score_batch)
+    .option("checkpointLocation", CHECKPOINT_URI)   # offsets live here, not in Kafka
+    .trigger(processingTime=TRIGGER_INTERVAL)
+    .start())</code></pre>
+          </div>
+          <p>One operational difference: Structured Streaming does not commit offsets back to the Kafka consumer group, so lag has to come from the query's progress metrics rather than from standard consumer-group tooling.</p>
+        </section>
+
+        <section class="cs-section" id="cdc">
+          <h2><span class="num">06</span>The offline side: CDC from MySQL into Hive</h2>
+          <p>Training needs application data such as users and orders, and that lives in MySQL. Nightly <code>mysqldump</code>-style extracts would put bulk read load on production and would miss deletes between runs. I set up AWS DMS to capture changes from the binlog instead.</p>
+
+          <div class="decision">
+            <div class="decision-head"><span class="decision-id">D-06</span><h3>DMS full load plus CDC, instead of dump-and-load</h3></div>
+            <dl class="decision-body">
+              <dt>Context</dt><dd>Application tables change all day, and some rows are hard-deleted. The offline side needs them in S3 without bulk queries against production.</dd>
+              <dt>Decision</dt><dd>A DMS task per group of tables: one full load, then ongoing replication from the binlog to S3. The source needs binary logging with <code>binlog_format=ROW</code> and <code>binlog_row_image=FULL</code>, and the binlog kept long enough to cover a paused task.</dd>
+              <dt>Alternatives</dt><dd>Scheduled full dumps (simple, but heavy and miss deletes). Incremental queries on <code>updated_at</code> (miss deletes, depend on every application setting the column).</dd>
+              <dt>Trade-off</dt><dd>DMS writes change files, not tables. Turning them into current state is our job, and so is watching the task for errors and binlog lag.</dd>
+            </dl>
+          </div>
+          <!-- VERIFY: DMS endpoint settings (Parquet vs CSV, timestamp column) and whether MySQL was RDS or self-managed -->
+
+          <p>Each change row in the DMS output carries an <code>Op</code> column (<code>I</code>, <code>U</code>, <code>D</code>) and, with the <code>TimestampColumnName</code> endpoint setting, the source commit time. External Hive tables read these files as they arrive. A scheduled job then rebuilds a current-state table by keeping the latest change per primary key and dropping keys whose latest change is a delete:</p>
+
+          <div class="code-block">
+            <div class="code-block-header"><span>rebuild_current.hql · current state from DMS change rows (table names illustrative)</span></div>
+            <pre><code>INSERT OVERWRITE TABLE app.orders_current
+SELECT order_id, user_id, status, amount, updated_at
+FROM (
+  SELECT c.*,
+         ROW_NUMBER() OVER (PARTITION BY order_id
+                            ORDER BY dms_commit_ts DESC) AS rn
+  FROM raw.orders_changes c
+) latest
+WHERE rn = 1
+  -- full-load rows have no Op unless IncludeOpForFullLoad is set
+  AND COALESCE(op, 'I') &lt;&gt; 'D';</code></pre>
+          </div>
+          <!-- VERIFY: current-state rebuild approach in Hive (full INSERT OVERWRITE vs partition-level) -->
+          <p>One limitation I'd call out: a commit timestamp is coarse. Two changes to the same row in one transaction share it, so ordering by it alone can tie. It's the first thing I'd fix today (see the retrospective).</p>
+        </section>
+
+        <section class="cs-section" id="results">
+          <h2><span class="num">07</span>Results</h2>
+          <div class="results-table-wrap">
+            <table class="results-table">
+              <thead><tr><th>Outcome</th><th>Result</th><th>What it means</th></tr></thead>
+              <tbody>
+                <tr><td>Feature freshness</td><td class="good">In-session</td><td>Features update every micro-batch from live events, so the score reflects the current visit</td></tr>
+                <tr><td>Delivery</td><td class="good">At-least-once</td><td>Offsets committed only after output; nothing acknowledged before it is written</td></tr>
+                <tr><td>Replays</td><td class="good">Idempotent</td><td>Re-running a batch does not inflate session features or duplicate score rows</td></tr>
+                <tr><td>Recovery</td><td class="good">Replay from Kafka</td><td>Restart from the last committed offsets, within topic retention</td></tr>
+                <tr><td>MySQL ingestion</td><td class="good">CDC, no dumps</td><td>One full load, then binlog changes; deletes captured</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>I don't have numbers I can publish for end-to-end latency, event rates or model lift, so this table sticks to the guarantees the design provides. What I took from this early-career role is a set of habits: decide the delivery guarantee first, make every write safe to repeat, and treat partitioning as a correctness decision, not just a scaling knob. See also: the <a class="inline" href="kotak-cdc-lakehouse.html">CDC lakehouse case study</a>, where the same ideas run at 8TB a day.</p>
+        </section>
+
+        <section class="cs-section" id="retro">
+          <h2><span class="num">08</span>Retrospective</h2>
+          <div class="retro-grid">
+            <div class="retro-card keep">
+              <h4>What I'd keep</h4>
+              <ul>
+                <li>Commit-after-output with idempotent writes. Simple to reason about, and it made restarts safe.</li>
+                <li>Session id as the partition key: ordering and locality for free, as long as the partition count is planned.</li>
+                <li>Log-based CDC from MySQL instead of dumps.</li>
+              </ul>
+            </div>
+            <div class="retro-card change">
+              <h4>What I'd do differently</h4>
+              <ul>
+                <li>Put event schemas in a schema registry with compatibility checks, so a client change can't break the stream at runtime.</li>
+                <li>Measure freshness end to end (event time to score time) as an SLO, not only consumer lag.</li>
+                <li>Send unparseable events to a dead-letter topic instead of dropping and counting them.</li>
+              </ul>
+            </div>
+          </div>
+
+          <h3>If I designed it today</h3>
+          <ul class="cs-list">
+            <li><strong>Stream processing:</strong> Structured Streaming with <code>foreachBatch</code>, or Flink for true per-event latency and event-time windows with watermarks. DStreams are a legacy API.</li>
+            <li><strong>Features:</strong> a feature store with an offline store for point-in-time-correct training sets and an online store (a low-latency key-value store) for serving. That makes "one feature definition" a property of the platform instead of a team convention.</li>
+            <li><strong>Event contracts:</strong> Avro or Protobuf with a schema registry, and producers owning their schemas.</li>
+            <li><strong>CDC:</strong> Debezium on MSK Connect into Kafka, then a merge into Iceberg or Hudi. The binlog position gives an exact order, and the table format handles upserts and deletes instead of a rebuild job.</li>
+            <li><strong>Operations:</strong> scale consumers on lag, and alert on the freshness SLO.</li>
+          </ul>
+
+          <h3>Stack</h3>
+          <div class="stack-groups">
+            <div class="stack-group"><h4>Streaming</h4><div class="tags"><span class="tag">Kafka</span><span class="tag">Amazon MSK</span><span class="tag">Spark Streaming</span></div></div>
+            <div class="stack-group"><h4>Compute</h4><div class="tags"><span class="tag">AWS EMR</span><span class="tag">Python</span></div></div>
+            <div class="stack-group"><h4>CDC &amp; storage</h4><div class="tags"><span class="tag">AWS DMS</span><span class="tag">MySQL</span><span class="tag">S3</span><span class="tag">Hive</span></div></div>
+            <div class="stack-group"><h4>Model</h4><div class="tags"><span class="tag">LightGBM</span><span class="tag">EPP scoring</span></div></div>
+          </div>
+          <p style="margin-top: 24px; font-size: 0.85rem; color: var(--muted);">Diagrams and code are simplified and use illustrative topic and table names. Company-confidential details are left out.</p>
+        </section>
+      </article>
+
+      <nav class="cs-pager" aria-label="More case studies">
+        <a href="definity-migration.html"><span class="dir">← Previous case study</span><span class="ttl">Cloudera → GCP Migration</span></a>
+        <a class="next" href="../frameworks.html"><span class="dir">Next →</span><span class="ttl">Frameworks I've Built</span></a>
+      </nav>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>© 2026 Aditya Shashank Chavan. Built with care.</p>
+        <div class="footer-links">
+          <a href="../experience.html">Experience</a>
+          <a href="../architecture.html">Architecture</a>
+          <a href="../frameworks.html">Frameworks</a>
+          <a href="../../knowledge/index.html">Knowledge Base</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="../../js/main.js"></script>
+    <script src="../../js/case-study.js"></script>
+  </body>
+</html>

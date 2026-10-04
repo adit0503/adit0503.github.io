@@ -177,20 +177,18 @@
     }
 
     // ===== Active Nav Highlight =====
-    var currentPath = window.location.pathname;
-    var currentPage = currentPath.split('/').pop() || 'index.html';
-    // Handle trailing slash (GitHub Pages serves index.html for /)
-    if (currentPage === '' || currentPage === '/') {
-      currentPage = 'index.html';
-    }
     var navItems = document.querySelectorAll('.top-nav a');
+    var matched = null;
+    var normalize = function (p) { return p.replace(/\/$/, '/index.html'); };
+    var here = normalize(window.location.pathname);
     for (var i = 0; i < navItems.length; i++) {
-      var href = navItems[i].getAttribute('href');
-      var linkPage = href.split('/').pop();
-      navItems[i].classList.remove('active');
-      if (linkPage === currentPage) {
-        navItems[i].classList.add('active');
-      }
+      // Compare resolved paths so /index.html and /knowledge/index.html don't collide
+      if (normalize(navItems[i].pathname) === here) matched = navItems[i];
+    }
+    // Pages without their own nav entry (e.g. case studies) keep the active link set in their HTML
+    if (matched) {
+      for (var i = 0; i < navItems.length; i++) navItems[i].classList.remove('active');
+      matched.classList.add('active');
     }
 
     // ===== Header scroll effect =====

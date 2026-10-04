@@ -3,17 +3,42 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Aditya Shashank Chavan — Lead Data Engineer</title>
-    <meta name="description" content="Lead Data Engineer specializing in ETL workloads, cloud-native migrations, and scalable data platforms. 8+ years building production-grade data infrastructure." />
+    <title>Aditya Shashank Chavan — Lead Data Engineer · Data Platform Architecture</title>
+    <meta name="description" content="Lead Data Engineer who designs lakehouse platforms for regulated enterprises: CDC at 8TB+/day, greenfield 40TB platforms, governance by default. Architecture case studies, design decisions and frameworks." />
+    <link rel="canonical" href="https://adit0503.github.io/" />
     <meta property="og:title" content="Aditya Shashank Chavan — Lead Data Engineer" />
-    <meta property="og:description" content="Building scalable data platforms, resilient pipelines, and analytics-ready systems for mission-critical decision making." />
+    <meta property="og:description" content="Lakehouse architecture, CDC at scale, and data governance for capital markets and insurance. Case studies with diagrams and design decisions." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://adit0503.github.io/" />
+    <meta property="og:image" content="https://adit0503.github.io/img/og-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Person",
+      "name": "Aditya Shashank Chavan",
+      "jobTitle": "Lead Data Engineer",
+      "url": "https://adit0503.github.io/",
+      "image": "https://adit0503.github.io/img/og-card.png",
+      "email": "mailto:adit0503@gmail.com",
+      "worksFor": { "@type": "Organization", "name": "Crisp Analytics Pvt Ltd" },
+      "address": { "@type": "PostalAddress", "addressLocality": "Mumbai", "addressCountry": "IN" },
+      "alumniOf": [
+        { "@type": "CollegeOrUniversity", "name": "University of Southern California" },
+        { "@type": "CollegeOrUniversity", "name": "University of Mumbai" }
+      ],
+      "knowsAbout": ["Data Engineering", "Lakehouse Architecture", "Apache Spark", "Change Data Capture", "Apache Iceberg", "Apache Hudi", "Delta Lake", "Data Governance", "AWS", "GCP", "Databricks", "Airflow", "dbt"],
+      "sameAs": ["https://www.linkedin.com/in/aditya-chavan-7b7023119/", "https://github.com/adit0503"]
+    }
+    </script>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/architecture.css" />
     <style>
       /* Prevent FOUC - show content immediately if JS hasn't loaded yet */
       .animate-in { opacity: 0; transform: translateY(24px); }
@@ -32,6 +57,7 @@
           <a class="active" href="index.html">Home</a>
           <a href="pages/experience.html">Experience</a>
           <a href="pages/projects.html">Projects</a>
+          <a href="pages/architecture.html">Architecture</a>
           <a href="pages/skills.html">Skills</a>
           <a href="pages/education.html">Education</a>
           <a href="knowledge/index.html">Knowledge Base</a>
@@ -41,7 +67,7 @@
             <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
             <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
           </button>
-          <a class="btn btn-sm" href="pdf/Resume_2026.pdf" download>Download CV</a>
+          <a class="btn btn-sm" href="mailto:adit0503@gmail.com?subject=Resume%20request&amp;body=Hi%20Aditya%2C%0A%0AI%20came%20across%20your%20portfolio%20and%20would%20like%20a%20copy%20of%20your%20resume.%0A%0AName%3A%0ACompany%3A%0ARole%20I%27m%20hiring%20for%3A%0A%0AThanks%2C">Request Resume</a>
           <button class="hamburger" id="hamburger" aria-label="Toggle menu">
             <span></span><span></span><span></span>
           </button>
@@ -55,13 +81,13 @@
         <div class="container">
           <div class="hero-card animate-in">
             <div class="hero-copy">
-              <span class="eyebrow">Lead Data Engineer</span>
-              <h1 class="hero-title">Building scalable data platforms for mission-critical systems.</h1>
-              <p class="hero-desc">Specialized in ETL workloads, core backend systems, cloud-native migrations & automation. Experienced in designing resilient data pipelines, lakehouse architectures, and leading engineering teams that ship production-grade infrastructure at scale.</p>
+              <span class="eyebrow">Lead Data Engineer · Data Platform Architecture</span>
+              <h1 class="hero-title">I design the lakehouse platforms that regulated enterprises run on.</h1>
+              <p class="hero-desc">8+ years building data platforms for mutual funds, insurers and consumer brands: log-based CDC at 8TB+ a day, a greenfield 40TB lakehouse, and on-prem to cloud migrations. I care about the parts that make data trustworthy: reconciliation, idempotent pipelines, and governance that's on from day one. I lead a team, and I still write the frameworks.</p>
               <div class="hero-actions">
-                <a class="btn" href="pages/experience.html">View Experience</a>
-                <a class="btn btn-secondary" href="pages/projects.html">Explore Projects</a>
-                <a class="btn btn-ghost" href="#contact">Get in Touch</a>
+                <a class="btn" href="pages/architecture.html">Read the case studies</a>
+                <a class="btn btn-secondary" href="mailto:adit0503@gmail.com?subject=Resume%20request&amp;body=Hi%20Aditya%2C%0A%0AI%20came%20across%20your%20portfolio%20and%20would%20like%20a%20copy%20of%20your%20resume.%0A%0AName%3A%0ACompany%3A%0ARole%20I%27m%20hiring%20for%3A%0A%0AThanks%2C">Request Resume</a>
+                <a class="btn btn-ghost" href="#contact">Get in touch</a>
               </div>
             </div>
             <div class="hero-visual">
@@ -71,16 +97,16 @@
                   <p>Years in Data Engineering</p>
                 </div>
                 <div class="stat animate-in" style="--delay: 0.2s">
-                  <span class="stat-number" data-target="40">0</span><span class="stat-suffix">TB+</span>
-                  <p>Data Managed Daily</p>
+                  <span class="stat-number" data-target="8">0</span><span class="stat-suffix">TB+</span>
+                  <p>CDC ingested daily (Kotak MF)</p>
                 </div>
                 <div class="stat animate-in" style="--delay: 0.3s">
-                  <span class="stat-number" data-target="10">0</span><span class="stat-suffix">+</span>
-                  <p>Enterprise Projects Delivered</p>
+                  <span class="stat-number" data-target="40">0</span><span class="stat-suffix">TB</span>
+                  <p>Greenfield lakehouse built (SBI Funds)</p>
                 </div>
                 <div class="stat animate-in" style="--delay: 0.4s">
                   <span class="stat-number" data-target="90">0</span><span class="stat-suffix">%</span>
-                  <p>Pipeline Runtime Reduction</p>
+                  <p>Pipeline runtime cut on migrated workloads</p>
                 </div>
               </div>
             </div>
@@ -135,12 +161,58 @@
         </div>
       </section>
 
+      <!-- At a glance -->
+      <section class="section" id="glance" style="padding-bottom: 0;">
+        <div class="container">
+          <dl class="glance animate-in">
+            <div><dt>Now</dt><dd>Lead Data Engineer, Crisp Analytics. Leading a team of 4.</dd></div>
+            <div><dt>Looking for</dt><dd><span class="dot"></span>Staff / Lead Data Engineer and data platform roles</dd></div>
+            <div><dt>Core strengths</dt><dd>Lakehouse design, CDC, Spark at scale, data governance</dd></div>
+            <div><dt>Domains</dt><dd>Capital markets, insurance, consumer goods, fintech</dd></div>
+            <div><dt>Location</dt><dd>Mumbai, India. Open to remote and relocation.</dd></div>
+          </dl>
+          <!-- VERIFY: "Looking for" and "Location / relocation" lines reflect what you want recruiters to see -->
+        </div>
+      </section>
+
+      <!-- Selected work -->
+      <section class="section" id="selected-work">
+        <div class="container">
+          <div class="section-header animate-in">
+            <span class="section-tag">Selected work</span>
+            <h2>Architecture case studies</h2>
+            <p style="color: var(--text-secondary); margin-top: 12px; max-width: 720px; line-height: 1.75;">How the systems were designed, which alternatives I rejected, and what I'd change. Each one has diagrams, code and the reasoning behind the numbers.</p>
+          </div>
+          <div class="cs-grid">
+            <a class="cs-card animate-in" href="pages/case-studies/kotak-cdc-lakehouse.html">
+              <span class="cs-card-kicker">Kotak Mutual Fund · CDC · AWS</span>
+              <h3>An idempotent CDC lakehouse that ingests 8TB+ a day from Oracle</h3>
+              <p>GoldenGate log-based capture, an immutable change log, SCN-ordered merges into Iceberg and Hudi, and governance by tag.</p>
+              <div class="flow-strip"><span class="source">Oracle</span><b>→</b><span class="ingest">GoldenGate</span><b>→</b><span class="bronze">S3 bronze</span><b>→</b><span class="ingest">Spark</span><b>→</b><span class="silver">Iceberg / Hudi</span></div>
+              <div class="cs-card-metrics"><span><b>8TB+</b> / day</span><span><b>−33%</b> compute</span><span><b>−55%</b> deploy time</span></div>
+              <span class="cs-card-cta">Read the case study →</span>
+            </a>
+            <a class="cs-card animate-in" style="--delay: 0.05s" href="pages/case-studies/sbi-lakehouse.html">
+              <span class="cs-card-kicker">SBI Funds · Greenfield · On-prem</span>
+              <h3>A greenfield lakehouse for India's largest mutual fund</h3>
+              <p>NiFi and Spark ingestion from three database families, a reconciliation gate, dbt models for Customer and Distributor 360, and Atlas lineage.</p>
+              <div class="flow-strip"><span class="source">Oracle · MSSQL · MariaDB</span><b>→</b><span class="ingest">NiFi + Spark</span><b>→</b><span class="gold">dbt marts</span><b>→</b><span class="serve">Impala</span></div>
+              <div class="cs-card-metrics"><span><b>40TB</b> onboarded</span><span><b>95%</b> recon accuracy</span><span><b>−90%</b> runtime</span></div>
+              <span class="cs-card-cta">Read the case study →</span>
+            </a>
+          </div>
+          <div class="section-cta animate-in" style="margin-top: 32px;">
+            <a class="btn btn-secondary" href="pages/architecture.html">All case studies, principles &amp; decision records →</a>
+          </div>
+        </div>
+      </section>
+
       <!-- About / Summary -->
       <section class="section" id="about">
         <div class="container">
           <div class="section-header animate-in">
             <span class="section-tag">About</span>
-            <h2>What I Do</h2>
+            <h2>What I do</h2>
           </div>
           <div class="about-grid">
             <div class="card card-highlight animate-in" style="--delay: 0.1s">
@@ -151,7 +223,7 @@
             <div class="card card-highlight animate-in" style="--delay: 0.2s">
               <div class="card-icon">⚡</div>
               <h3>High-Scale Pipeline Engineering</h3>
-              <p>Building ingestion frameworks processing 5-8TB+ daily using Spark, NiFi, Oracle GoldenGate, with 95% reconciliation accuracy. Lakehouse architectures with Iceberg, Hudi, and Delta Lake.</p>
+              <p>Config-driven ingestion frameworks processing 5–8TB+ daily with Spark, NiFi and Oracle GoldenGate, with reconciliation built in. <a class="case-link" href="pages/frameworks.html">See the frameworks →</a></p>
             </div>
             <div class="card card-highlight animate-in" style="--delay: 0.3s">
               <div class="card-icon">☁️</div>
@@ -171,7 +243,7 @@
             <div class="card card-highlight animate-in" style="--delay: 0.6s">
               <div class="card-icon">👥</div>
               <h3>Technical Leadership</h3>
-              <p>Leading teams of 4+ engineers, enforcing best practices, cross-functional collaboration with business stakeholders, and mentoring junior engineers.</p>
+              <p>Leading a team of 4 engineers: design docs and decision records, review standards, mentoring, and working directly with business and regulatory stakeholders.</p>
             </div>
           </div>
         </div>
@@ -254,10 +326,10 @@
               <span class="contact-label">Email</span>
               <span class="contact-value">adit0503@gmail.com</span>
             </a>
-            <a href="tel:+919869470234" class="contact-card">
-              <span class="contact-icon">📱</span>
-              <span class="contact-label">Phone</span>
-              <span class="contact-value">+91-9869470234</span>
+            <a href="mailto:adit0503@gmail.com?subject=Resume%20request&amp;body=Hi%20Aditya%2C%0A%0AI%20came%20across%20your%20portfolio%20and%20would%20like%20a%20copy%20of%20your%20resume.%0A%0AName%3A%0ACompany%3A%0ARole%20I%27m%20hiring%20for%3A%0A%0AThanks%2C" class="contact-card">
+              <span class="contact-icon">📄</span>
+              <span class="contact-label">Resume</span>
+              <span class="contact-value">Request by email</span>
             </a>
             <a href="https://www.linkedin.com/in/aditya-chavan-7b7023119/" target="_blank" rel="noopener" class="contact-card">
               <span class="contact-icon">💼</span>
@@ -279,6 +351,7 @@
         <p>© 2026 Aditya Shashank Chavan. Built with care.</p>
         <div class="footer-links">
           <a href="pages/experience.html">Experience</a>
+          <a href="pages/architecture.html">Architecture</a>
           <a href="pages/projects.html">Projects</a>
           <a href="pages/skills.html">Skills</a>
           <a href="pages/education.html">Education</a>
