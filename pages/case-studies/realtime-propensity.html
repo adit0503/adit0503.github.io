@@ -7,7 +7,7 @@
     <meta name="description" content="How I built Spark Streaming jobs on EMR that turn Kafka (Amazon MSK) events into per-session features for a LightGBM purchase propensity model, plus AWS DMS CDC from MySQL into Hive for the offline side." />
     <link rel="canonical" href="https://adit0503.github.io/pages/case-studies/realtime-propensity.html" />
     <meta property="og:title" content="Scoring Purchase Intent in Real Time — Case Study" />
-    <meta property="og:description" content="Amazon MSK → Spark Streaming on EMR → session features → LightGBM scoring. Partitioning, offset commits, idempotent writes, and DMS CDC into Hive." />
+    <meta property="og:description" content="Amazon MSK → Spark Streaming on EMR → session features → LightGBM scoring. Partitioning, delivery guarantees, and DMS CDC into Hive." />
     <meta property="og:type" content="article" />
     <meta property="og:url" content="https://adit0503.github.io/pages/case-studies/realtime-propensity.html" />
     <meta property="og:image" content="https://adit0503.github.io/img/og-card.png" />
@@ -60,7 +60,7 @@
             <span class="tag">ML Features</span>
           </div>
           <h1 class="animate-in">Scoring purchase intent while the shopper is still on the site</h1>
-          <p class="cs-lede animate-in" style="--delay: 0.1s">Zineone's platform decides, during a live visit, whether to engage a shopper and how. One input to that decision is an early purchase propensity (EPP) score from a LightGBM model, and the model needs features built from what the shopper is doing right now. I built the Spark Streaming jobs that turn raw site events on Kafka into per-session features and trigger scoring, and the CDC pipeline that brings MySQL data into Hive for the offline side.</p>
+          <p class="cs-lede animate-in" style="--delay: 0.1s">Zineone was a product startup. I built Spark Streaming jobs that consume live user events from Kafka and trigger early purchase propensity (EPP) scoring, the feature extraction pipelines behind the LightGBM model, and the CDC pipeline that brings MySQL data into Hive.</p>
 
           <dl class="cs-facts animate-in" style="--delay: 0.15s">
             <div><dt>Product</dt><dd>Real-time customer engagement platform</dd></div>
@@ -73,25 +73,27 @@
           <div class="cs-metrics animate-in" style="--delay: 0.2s">
             <div class="cs-metric">
               <span class="cs-metric-value">Live</span>
-              <span class="cs-metric-label">features per session</span>
-              <span class="cs-metric-how">Computed from the event stream while the visit is still in progress</span>
+              <span class="cs-metric-label">event features</span>
+              <span class="cs-metric-how">Built from user events on Kafka with Spark Streaming</span>
             </div>
             <div class="cs-metric">
-              <span class="cs-metric-value word">At-least-once</span>
-              <span class="cs-metric-label">delivery, idempotent scoring</span>
-              <span class="cs-metric-how">Offsets committed after output is written; replays overwrite instead of duplicating</span>
+              <span class="cs-metric-value word">MSK</span>
+              <span class="cs-metric-label">managed event delivery</span>
+              <span class="cs-metric-how">Brokers, partitioned topics, retention and consumer offsets</span>
             </div>
             <div class="cs-metric">
               <span class="cs-metric-value">CDC</span>
               <span class="cs-metric-label">MySQL → Hive via DMS</span>
-              <span class="cs-metric-how">One full load, then ongoing changes from the binlog. No nightly dumps</span>
+              <span class="cs-metric-how">Changes captured into S3-backed Hive tables</span>
             </div>
             <div class="cs-metric">
-              <span class="cs-metric-value">1</span>
-              <span class="cs-metric-label">definition per feature</span>
-              <span class="cs-metric-how">The same feature code runs in the stream and in training-set builds</span>
+              <span class="cs-metric-value">EPP</span>
+              <span class="cs-metric-label">model features</span>
+              <span class="cs-metric-how">Feature extraction for a LightGBM propensity model</span>
             </div>
           </div>
+
+          <div class="applied" style="margin: 24px 0 0;"><span class="applied-k">How to read this</span><p>The tools and headline results come from the project. The design detail, diagrams and code are a reference design: how I approach this kind of system, not an exact record of what was deployed.</p></div>
 
           <nav class="cs-toc" aria-label="On this page">
             <a href="#context">Context</a>
@@ -110,14 +112,14 @@
 
         <section class="cs-section" id="context">
           <h2><span class="num">01</span>Context &amp; problem</h2>
-          <p>An online shopping visit is short. If a shopper is likely to buy, an engagement platform wants to know while they are still browsing, not in tomorrow's batch report. Zineone's EPP model estimates that likelihood early in a session. It is only as useful as its inputs, and its most predictive inputs describe the current session: what the shopper viewed, how long they stayed, whether they added to cart, how recently they acted.</p>
+          <p>An online shopping visit is short. If a shopper is likely to buy, an engagement platform wants to know while they are still browsing, not in tomorrow's batch report. An early purchase propensity (EPP) model estimates that likelihood early in a session. It is only as useful as its inputs, and useful inputs describe the current session: what the shopper viewed, how long they stayed, whether they added to cart, how recently they acted.</p>
           <p>That turns a modelling problem into a data engineering one:</p>
           <ul class="cs-list">
             <li><strong>Freshness.</strong> Features have to be computed from events as they arrive, and the score has to be ready while the session is live.</li>
             <li><strong>Correctness under failure.</strong> Streaming jobs restart: deploys, node loss, broker maintenance. A restart must not lose events, and it must not count the same event twice in a session's features.</li>
             <li><strong>Training data that matches serving.</strong> The model is trained offline on historical sessions and on application data held in MySQL. If offline features are computed differently from online ones, the model sees different inputs in production than in training.</li>
           </ul>
-          <p><strong>My part.</strong> I was a software engineer on the big data team. The platform and the model already existed. I built and ran the Spark Streaming jobs on EMR that consume Kafka topics and produce feature vectors for scoring, the feature extraction logic for the EPP model, and the AWS DMS pipeline from MySQL into S3-backed Hive tables. I also worked on the Amazon MSK side: topics, partitions, retention and consumer offsets.</p>
+          <p><strong>My part.</strong> I was a software engineer on big data. I built the Spark Streaming jobs on EMR that consume Kafka topics and trigger EPP scoring, the feature extraction pipelines for the model, and the AWS DMS pipeline from MySQL into S3-backed Hive tables. I also managed Amazon MSK: brokers, partitioned topics, retention and consumer offsets.</p>
         </section>
 
         <section class="cs-section" id="requirements">
@@ -149,7 +151,7 @@
 
         <section class="cs-section" id="architecture">
           <h2><span class="num">03</span>Architecture</h2>
-          <p>There are two paths. The <strong>online path</strong> runs continuously: events go into Kafka, Spark Streaming turns them into session features, and the scoring engine produces a propensity score the engagement layer can act on. The <strong>offline path</strong> runs on a schedule: MySQL changes flow into Hive through DMS, and training sets are built from those tables and archived events. The two meet in two places: the trained model artifact, and the feature code they share.</p>
+          <p>A system like this has two paths. The <strong>online path</strong> runs continuously: events go into Kafka, Spark Streaming turns them into features, and a scoring engine produces a propensity score. The <strong>offline path</strong> runs on a schedule: MySQL changes flow into Hive through DMS, and training sets are built from those tables and historical events.</p>
 
           <figure class="diagram wide">
             <div class="diagram-scroll">
@@ -206,7 +208,7 @@
 <!--/DG:zo-arch-->
             </div>
             <figcaption>
-              <span><b>Figure 1.</b> Online scoring path, offline CDC and training path, and the reliability concerns around Kafka and Spark. Numbers match the walkthrough below.</span>
+              <span><b>Figure 1. Reference design.</b> Online scoring path, offline CDC and training path, and the reliability concerns around Kafka and Spark. Numbers match the walkthrough below.</span>
               <span class="dg-legend">
                 <span style="--c: var(--dg-ingest)"><i></i>Stream &amp; compute</span>
                 <span style="--c: var(--dg-bronze)"><i></i>Raw landing</span>
@@ -219,20 +221,20 @@
           </figure>
 
           <ol class="steps">
-            <li><strong>Events into MSK.</strong> Page views, clicks and cart events from web and app clients are produced to Amazon MSK topics with the session id as the message key. Kafka's default partitioner hashes the key, so every event of a session lands in the same partition, in order.</li>
-            <li><strong>Spark Streaming on EMR.</strong> A direct Kafka stream reads each partition as one Spark task per micro-batch. Events are parsed and validated, and malformed records are dropped and counted rather than failing the batch.</li>
-            <li><strong>Sessionize and aggregate.</strong> Per-session state holds running aggregates: page views, dwell time, cart adds, time since the last action. Each batch updates the state for the sessions it touched and emits their current feature vectors. Sessions that go quiet time out and their state is dropped.</li>
-            <li><strong>Score and act.</strong> The feature vector goes to the EPP scoring engine, which runs the LightGBM model and returns a propensity score. The engagement layer uses the score to choose an action, or to do nothing.</li>
-            <li><strong>CDC from MySQL.</strong> AWS DMS does one full load of the selected tables, then replicates ongoing changes by reading the MySQL binlog. Output lands in S3 as files per table, each change row tagged with its operation.</li>
-            <li><strong>Hive tables.</strong> External Hive tables sit over the DMS output, and a scheduled job rebuilds current-state tables from the change rows (section 06). Archived raw events sit next to them for history.</li>
-            <li><strong>Train and ship the model.</strong> Training sets combine historical session features, built with the same feature code as the stream, with purchase outcomes from the order data. The trained LightGBM model is versioned and loaded by the scoring engine.</li>
-            <li><strong>Reliability.</strong> Offsets are committed only after a batch's output is written. Spark checkpoints hold session state. Topic retention is long enough to replay after an outage, and consumer lag is watched per partition.</li>
+            <li><strong>Events into MSK.</strong> Page views, clicks and cart events go to Amazon MSK topics. Using the session id as the message key puts every event of a session in the same partition, in order.</li>
+            <li><strong>Spark Streaming on EMR.</strong> Each Kafka partition is read as one Spark task per micro-batch. Malformed records should be counted and set aside rather than failing the batch.</li>
+            <li><strong>Sessionize and aggregate.</strong> Per-session state holds running aggregates such as page views, dwell time and cart adds. Sessions that go quiet time out and their state is dropped.</li>
+            <li><strong>Score and act.</strong> Fresh features trigger the EPP scoring engine, and the product can use the score to decide what to do.</li>
+            <li><strong>CDC from MySQL.</strong> AWS DMS captures changes from MySQL and writes them to S3.</li>
+            <li><strong>Hive tables.</strong> Hive tables sit over the data in S3, and a scheduled job can rebuild current-state tables from the change rows (section 06).</li>
+            <li><strong>Train and ship the model.</strong> Training sets combine historical features with purchase outcomes. Sharing feature code with the stream keeps training and serving consistent.</li>
+            <li><strong>Reliability.</strong> Commit offsets only after output is written, checkpoint session state, keep enough topic retention to replay after an outage, and watch consumer lag per partition.</li>
           </ol>
         </section>
 
         <section class="cs-section" id="decisions">
-          <h2><span class="num">04</span>Key design decisions</h2>
-          <p>Not all of these were my calls. Some came with the platform and I worked within them. The reasoning below is what I took away from building and running the jobs.</p>
+          <h2><span class="num">04</span>Key design choices</h2>
+          <p>This was an early-career role and not every design decision was mine. The choices below are what I took away from building these jobs, and how I'd make them for a system like this.</p>
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-01</span><h3>Partition topics by session id</h3></div>
@@ -297,7 +299,7 @@
 
         <section class="cs-section" id="delivery">
           <h2><span class="num">05</span>Deep dive: offsets and delivery semantics</h2>
-          <p>Most of the reliability in this system comes from three Kafka facts and one rule about when to commit. Order is guaranteed within a partition, not across partitions. A key always maps to the same partition while the partition count stays the same. Each consumer group tracks its own committed offsets. The rule: <strong>commit after the output is durable, never before.</strong></p>
+          <p>Most of the reliability in a system like this comes from three Kafka facts and one rule about when to commit. Order is guaranteed within a partition, not across partitions. A key always maps to the same partition while the partition count stays the same. Each consumer group tracks its own committed offsets. The rule: <strong>commit after the output is durable, never before.</strong></p>
 
           <figure class="diagram compact">
             <div class="diagram-scroll">
@@ -340,7 +342,7 @@
 </svg>
 <!--/DG:zo-kafka-->
             </div>
-            <figcaption><span><b>Figure 2.</b> Events keyed by session stay ordered in one partition. Each batch writes its output, then commits its offset ranges. Partition count and records are illustrative.</span></figcaption>
+            <figcaption><span><b>Figure 2. Reference design.</b> Events keyed by session stay ordered in one partition. Each batch writes its output, then commits its offset ranges. Partition count and records are illustrative.</span></figcaption>
           </figure>
 
           <p>How the pieces fit:</p>
@@ -348,11 +350,11 @@
             <li><strong>One task per partition.</strong> With the direct Kafka stream, the driver plans each batch as an offset range per partition, <code>[from, until)</code>, and each range becomes one Spark task. Kafka's own consumer-group rebalancing is not involved; Spark decides the ranges.</li>
             <li><strong>Auto-commit off.</strong> <code>enable.auto.commit=false</code>. If the consumer committed on a timer, it could mark events as read before their scores were written.</li>
             <li><strong>Write, then commit.</strong> The batch writes its scores first. Only then are its offset ranges committed to the group. A crash in between replays the batch from the last committed offsets.</li>
-            <li><strong>Replays don't double count.</strong> One session lives in one partition, and offsets in a partition only go up. So each session's state keeps the highest offset it has applied, and events at or below it are skipped. Score rows are upserts per session that only replace a stored row with a newer offset.</li>
+            <li><strong>Replays don't have to double count.</strong> If one session lives in one partition, its state can keep the highest offset applied and skip events at or below it. Score rows can be upserts that only accept a newer offset.</li>
           </ol>
 
           <div class="code-block">
-            <div class="code-block-header"><span>EppFeatureStream.scala · commit-after-output with the Kafka 0.10 direct stream (simplified)</span></div>
+            <div class="code-block-header"><span>EppFeatureStream.scala · commit-after-output with the Kafka 0.10 direct stream (illustrative)</span></div>
             <pre><code>val kafkaParams = Map[String, Object](
   "bootstrap.servers"  -&gt; mskBootstrapBrokers,
   "key.deserializer"   -&gt; classOf[StringDeserializer],
@@ -377,7 +379,7 @@ stream.foreachRDD { rdd =&gt;
   stream.asInstanceOf[CanCommitOffsets].commitAsync(offsetRanges)
 }</code></pre>
           </div>
-          <p>The API that exposes <code>commitAsync</code> (<code>spark-streaming-kafka-0-10</code>) is Scala/Java only, which is why this sketch is in Scala even though most of my feature code was Python. If sessionization uses a stateful operator such as <code>mapWithState</code>, the offset ranges have to be captured from the source stream before the state step, because only the Kafka RDD carries them. Committed offsets also make consumer lag visible per partition with standard Kafka tooling.</p>
+          <p>The API that exposes <code>commitAsync</code> (<code>spark-streaming-kafka-0-10</code>) is Scala/Java only. If sessionization uses a stateful operator such as <code>mapWithState</code>, the offset ranges have to be captured from the source stream before the state step, because only the Kafka RDD carries them. Committed offsets also make consumer lag visible per partition with standard Kafka tooling.</p>
 
           <h3>How I'd write it today</h3>
           <p>Structured Streaming keeps the same contract with less code to get wrong. It records each micro-batch's offset range in its checkpoint before running the batch, so after a crash it re-runs the same <code>batch_id</code> over exactly the same events. That makes <code>(session_id, batch_id)</code> a stable idempotency key, which DStreams can't promise: after a restart there, batch boundaries are re-planned from the last committed offsets.</p>
@@ -415,19 +417,19 @@ def score_batch(batch_df, batch_id):
 
         <section class="cs-section" id="cdc">
           <h2><span class="num">06</span>The offline side: CDC from MySQL into Hive</h2>
-          <p>Training needs application data such as users and orders, and that lives in MySQL. Nightly <code>mysqldump</code>-style extracts would put bulk read load on production and would miss deletes between runs. I set up AWS DMS to capture changes from the binlog instead.</p>
+          <p>Training needs application data such as users and orders, which often lives in MySQL. Bulk extracts put read load on production and miss deletes between runs. I implemented change data capture with AWS DMS instead, into S3-backed Hive tables.</p>
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-06</span><h3>DMS full load plus CDC, instead of dump-and-load</h3></div>
             <dl class="decision-body">
               <dt>Context</dt><dd>Application tables change all day, and some rows are hard-deleted. The offline side needs them in S3 without bulk queries against production.</dd>
-              <dt>Decision</dt><dd>A DMS task per group of tables: one full load, then ongoing replication from the binlog to S3. The source needs binary logging with <code>binlog_format=ROW</code> and <code>binlog_row_image=FULL</code>, and the binlog kept long enough to cover a paused task.</dd>
+              <dt>Decision</dt><dd>Run one full load, then ongoing replication from the binlog to S3. The source needs binary logging with <code>binlog_format=ROW</code> and <code>binlog_row_image=FULL</code>, and the binlog kept long enough to cover a paused task.</dd>
               <dt>Alternatives</dt><dd>Scheduled full dumps (simple, but heavy and miss deletes). Incremental queries on <code>updated_at</code> (miss deletes, depend on every application setting the column).</dd>
-              <dt>Trade-off</dt><dd>DMS writes change files, not tables. Turning them into current state is our job, and so is watching the task for errors and binlog lag.</dd>
+              <dt>Trade-off</dt><dd>DMS writes change files, not tables. Turning them into current state is a separate job, and so is watching the task for errors and lag.</dd>
             </dl>
           </div>
 
-          <p>Each change row in the DMS output carries an <code>Op</code> column (<code>I</code>, <code>U</code>, <code>D</code>) and, with the <code>TimestampColumnName</code> endpoint setting, the source commit time. External Hive tables read these files as they arrive. A scheduled job then rebuilds a current-state table by keeping the latest change per primary key and dropping keys whose latest change is a delete:</p>
+          <p>With CDC, each change row in the DMS output carries an <code>Op</code> column (<code>I</code>, <code>U</code>, <code>D</code>) and, with the <code>TimestampColumnName</code> endpoint setting, the source commit time. A scheduled job can rebuild a current-state table by keeping the latest change per primary key and dropping keys whose latest change is a delete:</p>
 
           <div class="code-block">
             <div class="code-block-header"><span>rebuild_current.hql · current state from DMS change rows (table names illustrative)</span></div>
@@ -443,43 +445,42 @@ WHERE rn = 1
   -- full-load rows have no Op unless IncludeOpForFullLoad is set
   AND COALESCE(op, 'I') &lt;&gt; 'D';</code></pre>
           </div>
-          <p>One limitation I'd call out: a commit timestamp is coarse. Two changes to the same row in one transaction share it, so ordering by it alone can tie. It's the first thing I'd fix today (see the retrospective).</p>
+          <p>One limitation: a commit timestamp is coarse. Two changes to the same row in one transaction share it, so ordering by it alone can tie. A log position is a safer ordering key.</p>
         </section>
 
         <section class="cs-section" id="results">
           <h2><span class="num">07</span>Results</h2>
           <div class="results-table-wrap">
             <table class="results-table">
-              <thead><tr><th>Outcome</th><th>Result</th><th>What it means</th></tr></thead>
+              <thead><tr><th>Outcome</th><th>Result</th><th>What I built</th></tr></thead>
               <tbody>
-                <tr><td>Feature freshness</td><td class="good">In-session</td><td>Features update every micro-batch from live events, so the score reflects the current visit</td></tr>
-                <tr><td>Delivery</td><td class="good">At-least-once</td><td>Offsets committed only after output; nothing acknowledged before it is written</td></tr>
-                <tr><td>Replays</td><td class="good">Idempotent</td><td>Re-running a batch does not inflate session features or duplicate score rows</td></tr>
-                <tr><td>Recovery</td><td class="good">Replay from Kafka</td><td>Restart from the last committed offsets, within topic retention</td></tr>
-                <tr><td>MySQL ingestion</td><td class="good">CDC, no dumps</td><td>One full load, then binlog changes; deletes captured</td></tr>
+                <tr><td>Real-time ingestion</td><td class="good">Spark Streaming</td><td>Jobs on EMR consume live user events from Kafka and trigger EPP scoring</td></tr>
+                <tr><td>Model features</td><td class="good">LightGBM</td><td>Feature extraction pipelines for the early purchase propensity model</td></tr>
+                <tr><td>MySQL ingestion</td><td class="good">AWS DMS</td><td>Change data capture into S3-backed Hive tables</td></tr>
+                <tr><td>Event platform</td><td class="good">Amazon MSK</td><td>Managed brokers, partitioned topics, retention and consumer offsets</td></tr>
               </tbody>
             </table>
           </div>
-          <p>I don't have numbers I can publish for end-to-end latency, event rates or model lift, so this table sticks to the guarantees the design provides. What I took from this early-career role is a set of habits: decide the delivery guarantee first, make every write safe to repeat, and treat partitioning as a correctness decision, not just a scaling knob. See also: the <a class="inline" href="kotak-cdc-lakehouse.html">CDC lakehouse case study</a>, where the same ideas run at 8TB a day.</p>
+          <p>I don't have numbers I can publish for latency, event rates or model lift, so this table lists what I built. What I took from this role is a set of habits: decide the delivery guarantee first, make every write safe to repeat, and treat partitioning as a correctness decision, not just a scaling knob. See also: the <a class="inline" href="kotak-cdc-lakehouse.html">CDC lakehouse case study</a>.</p>
         </section>
 
         <section class="cs-section" id="retro">
           <h2><span class="num">08</span>Retrospective</h2>
           <div class="retro-grid">
             <div class="retro-card keep">
-              <h4>What I'd keep</h4>
+              <h4>What I'd insist on</h4>
               <ul>
-                <li>Commit-after-output with idempotent writes. Simple to reason about, and it made restarts safe.</li>
+                <li>Commit-after-output with idempotent writes. Simple to reason about, and it makes restarts safe.</li>
                 <li>Session id as the partition key: ordering and locality for free, as long as the partition count is planned.</li>
                 <li>Log-based CDC from MySQL instead of dumps.</li>
               </ul>
             </div>
             <div class="retro-card change">
-              <h4>What I'd do differently</h4>
+              <h4>What I'd do today</h4>
               <ul>
                 <li>Put event schemas in a schema registry with compatibility checks, so a client change can't break the stream at runtime.</li>
                 <li>Measure freshness end to end (event time to score time) as an SLO, not only consumer lag.</li>
-                <li>Send unparseable events to a dead-letter topic instead of dropping and counting them.</li>
+                <li>Send unparseable events to a dead-letter topic, so they can be inspected and replayed.</li>
               </ul>
             </div>
           </div>
@@ -500,7 +501,7 @@ WHERE rn = 1
             <div class="stack-group"><h4>CDC &amp; storage</h4><div class="tags"><span class="tag">AWS DMS</span><span class="tag">MySQL</span><span class="tag">S3</span><span class="tag">Hive</span></div></div>
             <div class="stack-group"><h4>Model</h4><div class="tags"><span class="tag">LightGBM</span><span class="tag">EPP scoring</span></div></div>
           </div>
-          <p style="margin-top: 24px; font-size: 0.85rem; color: var(--muted);">Diagrams and code are simplified and use illustrative topic and table names. Company-confidential details are left out.</p>
+          <p style="margin-top: 24px; font-size: 0.85rem; color: var(--muted);">Diagrams and code are reference examples and use illustrative topic and table names. Company-confidential details are left out.</p>
         </section>
       </article>
 

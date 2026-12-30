@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Case Study: Greenfield Lakehouse on Cloudera — Aditya Shashank Chavan</title>
-    <meta name="description" content="How I led a team of four to design and build a greenfield lakehouse on Cloudera on-premise for SBI Funds Management: NiFi and Spark ingestion across 40TB of Oracle, SQL Server and MariaDB data, a reconciliation gate, dbt dimensional models and Atlas governance." />
+    <meta name="description" content="How I led a team of four to design and build a greenfield lakehouse on Cloudera on-premise for SBI Funds Management: NiFi and Spark ingestion across 40TB of Oracle, SQL Server and MariaDB data, reconciliation, dbt dimensional models and Atlas governance." />
     <link rel="canonical" href="https://adit0503.github.io/pages/case-studies/sbi-lakehouse.html" />
     <meta property="og:title" content="Greenfield Lakehouse on Cloudera — Case Study" />
-    <meta property="og:description" content="Oracle, SQL Server and MariaDB → NiFi + Spark → HDFS → dbt on Spark and Impala. Reconciliation as a promotion gate, Customer 360 and Distributor 360 models, and the changes behind a 90% runtime cut." />
+    <meta property="og:description" content="Oracle, SQL Server and MariaDB → NiFi + Spark → HDFS → dbt on Spark and Impala. Reconciliation, Customer 360 and Distributor 360 models, and a 90% runtime cut." />
     <meta property="og:type" content="article" />
     <meta property="og:url" content="https://adit0503.github.io/pages/case-studies/sbi-lakehouse.html" />
     <meta property="og:image" content="https://adit0503.github.io/img/og-card.png" />
@@ -60,7 +60,7 @@
             <span class="tag">Data Modeling</span>
           </div>
           <h1 class="animate-in">A greenfield lakehouse for India's largest mutual fund, built on-prem</h1>
-          <p class="cs-lede animate-in" style="--delay: 0.1s">SBI Funds Management had its data spread across Oracle, SQL Server and MariaDB, and its SEBI regulatory reports and executive dashboards were built from one-off extracts. I led a team of four to design and build one governed platform on Cloudera on-premise. NiFi and Spark ingest the sources, a reconciliation gate decides what gets promoted, dbt builds the dimensional models, and Apache Atlas tracks PII and lineage.</p>
+          <p class="cs-lede animate-in" style="--delay: 0.1s">SBI Funds Management's data sat across Oracle, SQL Server and MariaDB. I led a team of four in the design and setup of a greenfield lakehouse on on-premise Cloudera. NiFi and Spark ingest the sources, reconciliation checks what lands, dbt builds the dimensional models, and Apache Atlas tracks PII and lineage.</p>
 
           <dl class="cs-facts animate-in" style="--delay: 0.15s">
             <div><dt>Client</dt><dd>SBI Funds Management</dd></div>
@@ -79,19 +79,21 @@
             <div class="cs-metric">
               <span class="cs-metric-value">99%</span>
               <span class="cs-metric-label">reconciliation accuracy</span>
-              <span class="cs-metric-how">On 5TB+ ingested; the remaining differences traced to documented causes</span>
+              <span class="cs-metric-how">Across 5TB+ of ingested data</span>
             </div>
             <div class="cs-metric">
               <span class="cs-metric-value">−90%</span>
               <span class="cs-metric-label">pipeline runtime</span>
-              <span class="cs-metric-how">Migrated analytics workloads, legacy runtime vs. Airflow-orchestrated runtime</span>
+              <span class="cs-metric-how">On-prem analytics workloads migrated to Airflow and custom Python frameworks</span>
             </div>
             <div class="cs-metric">
               <span class="cs-metric-value">4</span>
               <span class="cs-metric-label">engineers led</span>
-              <span class="cs-metric-how">Design, build and support of the platform from day one</span>
+              <span class="cs-metric-how">Led through the design and setup of the platform</span>
             </div>
           </div>
+
+          <div class="applied" style="margin: 24px 0 0;"><span class="applied-k">How to read this</span><p>The tools and headline results come from the project. The design detail, diagrams and code are a reference design: how I approach this kind of system, not an exact record of what was deployed.</p></div>
 
           <nav class="cs-toc" aria-label="On this page">
             <a href="#context">Context</a>
@@ -114,13 +116,13 @@
         <section class="cs-section" id="context">
           <h2><span class="num">01</span>Context &amp; problem</h2>
           <p>SBI Funds Management is India's largest asset management company. It runs mutual funds, portfolio management services (PMS) and alternative investment funds (AIF). The operational data behind those businesses sat in three database engines: <strong>Oracle, SQL Server and MariaDB</strong>, about 40TB in total.</p>
-          <p>There was no shared analytics platform on top of them. That caused three problems:</p>
+          <p>Without one shared platform over sources like these, three problems tend to follow:</p>
           <ul class="cs-list">
-            <li><strong>Reports built from extracts.</strong> SEBI regulatory reports and executive dashboards were assembled from ad-hoc extracts. Two teams answering the same question could get two different numbers.</li>
-            <li><strong>No shared definitions.</strong> An investor, a folio or a distributor looked different in each system. Joining them was manual work, repeated for every report.</li>
-            <li><strong>No trail.</strong> When someone asked where a reported number came from, the answer depended on who had built the extract.</li>
+            <li><strong>Reports built from extracts.</strong> Two teams answering the same question from separate extracts can get two different numbers.</li>
+            <li><strong>No shared definitions.</strong> An investor, a folio or a distributor looks different in each system, so joining them becomes repeated manual work.</li>
+            <li><strong>No trail.</strong> When someone asks where a reported number came from, the answer depends on who built the extract.</li>
           </ul>
-          <p>The brief was greenfield: one platform where source data lands, is checked against the source, and is modelled once for every consumer. It had to run on-premise. The client's data residency and regulatory stance ruled out public cloud for this platform, and Cloudera was already its standard for on-prem big data.</p>
+          <p>The brief was greenfield and on-premise, on Cloudera: one platform where source data lands, is checked against the source, and is modelled once for every consumer.</p>
         </section>
 
         <section class="cs-section" id="requirements">
@@ -141,9 +143,9 @@
               <ul>
                 <li>On-premise only, on the client's Cloudera cluster</li>
                 <li>40TB of source data, from small lookup tables to large transaction histories</li>
-                <li>Limited extract load on production databases</li>
+                <li>Keep extract load on production databases low</li>
                 <li>Every load safe to re-run</li>
-                <li>Operable by a team of four, so patterns over one-off pipelines</li>
+                <li>Operable by a small team, so patterns over one-off pipelines</li>
               </ul>
             </div>
           </div>
@@ -151,14 +153,14 @@
 
         <section class="cs-section" id="architecture">
           <h2><span class="num">03</span>Architecture</h2>
-          <p>The design follows the medallion pattern with one rule that matters more than any tool choice: <strong>data can't move from bronze to silver until it has been reconciled against the source</strong>. Most of the other design work was about making that gate cheap to run and easy to trust.</p>
+          <p>The design follows the medallion pattern with one rule that matters more than any tool choice: <strong>data shouldn't move from bronze to silver until it has been reconciled against the source</strong>.</p>
 
           <figure class="diagram wide">
             <div class="diagram-scroll">
 <!--DG:sbi-arch-->
 <svg viewBox="0 0 1100 576" role="img" aria-labelledby="sbi-arch-title sbi-arch-desc" xmlns="http://www.w3.org/2000/svg">
 <title id="sbi-arch-title">Greenfield lakehouse architecture on Cloudera</title>
-<desc id="sbi-arch-desc">Oracle, SQL Server and MariaDB sources are ingested by NiFi flows for small and medium tables and by partitioned Spark JDBC reads for large historical tables into a bronze raw layer on HDFS. A reconciliation gate promotes passing batches to conformed silver tables built with dbt on Spark and holds failing ones. Gold star schemas and One Big Tables are built with dbt on Impala and served through Impala to dashboards, SEBI reporting and the Customer 360 and Distributor 360 service layers. Airflow and a Python framework orchestrate every step; Hive Metastore, Apache Atlas and Apache Ranger provide metadata, PII classification, lineage and access policy.</desc>
+<desc id="sbi-arch-desc">Oracle, SQL Server and MariaDB sources are ingested by NiFi flows for small and medium tables and by partitioned Spark JDBC reads for large historical tables into a bronze raw layer on HDFS. A reconciliation gate promotes passing batches to conformed silver tables built with dbt on Spark and holds failing ones. Gold star schemas and One Big Tables are built with dbt on Impala and served through Impala to dashboards, SEBI reporting and the Customer 360 and Distributor 360 service layers. Airflow and a Python framework orchestrate every step; Hive Metastore, Apache Atlas and access policies cover metadata, PII classification, lineage and access.</desc>
 <defs><marker id="sbi-arch-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead"/></marker><marker id="sbi-arch-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead soft"/></marker><marker id="sbi-arch-gov" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead gov"/></marker><marker id="sbi-arch-ops" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead ops"/></marker><marker id="sbi-arch-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead warn"/></marker></defs>
 <g class="dg-zone source"><rect x="16" y="40" width="150" height="350" rx="14"/><text class="dg-k" x="30" y="62">Sources</text></g>
 <g class="dg-zone ingest"><rect x="178" y="40" width="186" height="350" rx="14"/><text class="dg-k" x="192" y="62">Ingestion</text></g>
@@ -202,7 +204,7 @@
 <g class="dg-node ops"><rect x="410" y="444" width="166" height="90" rx="10"/><text class="dg-k" x="422" y="468">Trust</text><text class="dg-t" x="422" y="488">Recon audit</text><text class="dg-s" x="422" y="504">results per run</text><text class="dg-s" x="422" y="520">exception register</text></g>
 <g class="dg-node gov"><rect x="626" y="444" width="140" height="90" rx="10"/><text class="dg-k" x="638" y="468">Metadata</text><text class="dg-t" x="638" y="488">Hive Metastore</text><text class="dg-s" x="638" y="504">shared schemas</text><text class="dg-s" x="638" y="520">Spark · Impala</text></g>
 <g class="dg-node gov"><rect x="776" y="444" width="140" height="90" rx="10"/><text class="dg-k" x="788" y="468">Catalog</text><text class="dg-t" x="788" y="488">Apache Atlas</text><text class="dg-s" x="788" y="504">PII classification</text><text class="dg-s" x="788" y="520">lineage graph</text></g>
-<g class="dg-node gov"><rect x="926" y="444" width="140" height="90" rx="10"/><text class="dg-k" x="938" y="468">Access</text><text class="dg-t" x="938" y="488">Apache Ranger</text><text class="dg-s" x="938" y="504">tag-based policy</text><text class="dg-s" x="938" y="520">PII masking</text></g>
+<g class="dg-node gov"><rect x="926" y="444" width="140" height="74" rx="10"/><text class="dg-k" x="938" y="468">Access</text><text class="dg-t" x="938" y="488">Access policy</text><text class="dg-s" x="938" y="504">follows PII tags</text></g>
 <rect class="dg-label-bg" x="415.6" y="286" width="88.8" height="16" rx="4"/><text class="dg-label" x="460" y="298" text-anchor="middle">bulk history</text>
 <rect class="dg-label-bg" x="605.2" y="204" width="37.6" height="16" rx="4"/><text class="dg-label" x="624" y="216" text-anchor="middle">fail</text>
 <rect class="dg-label-bg" x="268.2" y="389" width="69.6" height="16" rx="4"/><text class="dg-label" x="303" y="401" text-anchor="middle">schedules</text>
@@ -223,7 +225,7 @@
 <!--/DG:sbi-arch-->
             </div>
             <figcaption>
-              <span><b>Figure 1.</b> The platform end to end. Numbers match the walkthrough below.</span>
+              <span><b>Figure 1. Reference design.</b> The platform end to end. Numbers match the walkthrough below.</span>
               <span class="dg-legend">
                 <span style="--c: var(--dg-ingest)"><i></i>Ingestion</span>
                 <span style="--c: var(--dg-bronze)"><i></i>Bronze</span>
@@ -236,29 +238,29 @@
           </figure>
 
           <ol class="steps">
-            <li><strong>NiFi for the long tail.</strong> Most tables are small or medium. NiFi flows pull them on a schedule using a watermark column (a last-modified timestamp or an increasing ID), keep the last value per table as processor state, and write the result to HDFS.</li>
-            <li><strong>Spark JDBC for bulk.</strong> The largest tables, and the first historical load of any table, go through Spark. Reads are split on a numeric or date column (<code>partitionColumn</code>, <code>lowerBound</code>, <code>upperBound</code>, <code>numPartitions</code>) so many executors read in parallel within the agreed extract window.</li>
-            <li><strong>Bronze raw landing.</strong> Data lands as extracted, as Parquet-backed Hive tables partitioned by <code>load_date</code>. Nothing is cleaned here. Bronze is the evidence that reconciliation compares with the source.</li>
+            <li><strong>NiFi for the long tail.</strong> Suits small and medium tables: scheduled pulls using a watermark column (a last-modified timestamp or an increasing ID), written to HDFS.</li>
+            <li><strong>Spark JDBC for bulk.</strong> Suits the largest tables and historical loads. Reads are split on a numeric or date column (<code>partitionColumn</code>, <code>lowerBound</code>, <code>upperBound</code>, <code>numPartitions</code>) so many executors read in parallel.</li>
+            <li><strong>Bronze raw landing.</strong> Data lands as extracted, partitioned by load date. Nothing is cleaned here. Bronze is the evidence that reconciliation compares with the source.</li>
             <li><strong>Reconciliation gate.</strong> Each batch is compared with the source at three levels (section 06). Passing batches move on. Failing batches are held and logged, and silver keeps its last good state.</li>
             <li><strong>Silver.</strong> dbt models on the Spark adapter cast types, standardise codes and keys across the three source systems, and deduplicate to one current row per key.</li>
             <li><strong>Gold.</strong> dbt models on the Impala adapter build the star schema, the One Big Tables for Customer 360 and Distributor 360 (section 05), and the datasets behind SEBI reports.</li>
             <li><strong>Serve.</strong> Impala serves gold to executive dashboards, regulatory reporting and the 360 service layers.</li>
-            <li><strong>Orchestration.</strong> A Python framework holds table metadata and watermark state and generates the Airflow DAGs. Airflow runs ingestion, reconciliation and dbt in dependency order, with retries and SLAs.</li>
-            <li><strong>Governance.</strong> The Hive Metastore holds schemas for both Spark and Impala. Apache Atlas classifies PII columns and records lineage. Ranger enforces access on what Atlas has classified (section 08).</li>
+            <li><strong>Orchestration.</strong> Airflow and custom Python frameworks run ingestion, reconciliation and dbt in dependency order, with retries.</li>
+            <li><strong>Governance.</strong> Apache Atlas tags PII columns and records lineage across Spark and dbt pipelines (section 08). Access policy can then follow the tags.</li>
           </ol>
         </section>
 
         <section class="cs-section" id="decisions">
-          <h2><span class="num">04</span>Key design decisions</h2>
-          <p>These are the decisions that shaped the platform, with the alternatives I rejected and the costs I accepted.</p>
+          <h2><span class="num">04</span>Key design choices</h2>
+          <p>These are the choices I'd make for a platform like this, with the alternatives and their costs. They show my reasoning, not a log of every project decision.</p>
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-01</span><h3>Two ingestion engines behind one framework: NiFi for the long tail, Spark for bulk</h3></div>
             <dl class="decision-body">
-              <dt>Context</dt><dd>Tables ranged from small reference tables to large transaction histories, across three database engines. No single tool was good at both ends.</dd>
-              <dt>Decision</dt><dd>I chose NiFi for scheduled incremental pulls of small and medium tables, and Spark JDBC with partitioned reads for large tables and historical loads. Both read the same table config and write the same bronze layout and audit record, so nothing downstream knows or cares which engine loaded a table.</dd>
+              <dt>Context</dt><dd>Tables range from small reference tables to large transaction histories, across three database engines. No single tool is good at both ends.</dd>
+              <dt>Decision</dt><dd>Use NiFi for scheduled incremental pulls of small and medium tables, and Spark JDBC with partitioned reads for large tables and historical loads. If both share one table config, bronze layout and audit record, nothing downstream needs to know which engine loaded a table.</dd>
               <dt>Alternatives</dt><dd>Spark for everything (simple, but a cluster job per small table spends more time starting than reading). NiFi for everything (fine for the long tail, but harder to parallelise a multi-terabyte history by partition).</dd>
-              <dt>Trade-off</dt><dd>The team has to know two runtimes. Keeping the contract identical (config in, bronze table and audit row out) kept that cost small.</dd>
+              <dt>Trade-off</dt><dd>The team has to know two runtimes. An identical contract (config in, bronze table and audit row out) keeps that cost small.</dd>
             </dl>
           </div>
 
@@ -266,9 +268,9 @@
             <div class="decision-head"><span class="decision-id">D-02</span><h3>dbt on two adapters: Spark builds silver, Impala builds gold</h3></div>
             <dl class="decision-body">
               <dt>Context</dt><dd>Silver builds are heavy: wide joins and deduplication over large tables. Gold is read through Impala, and dashboard SQL is Impala SQL.</dd>
-              <dt>Decision</dt><dd>Silver models run on <code>dbt-spark</code>. Gold models run on <code>dbt-impala</code> and read silver as dbt sources through the shared Hive Metastore. dbt runs one adapter per project, so these are two projects, and Airflow orders them.</dd>
+              <dt>Decision</dt><dd>Run silver models on <code>dbt-spark</code> and gold models on <code>dbt-impala</code>, reading silver through the shared Hive Metastore. A dbt project runs on one adapter at a time, so plan for two projects or targets, with Airflow ordering them.</dd>
               <dt>Alternatives</dt><dd>Everything on Spark (Impala must then <code>REFRESH</code> metadata after every Spark write before dashboards see it). Everything on Impala (fast for serving, but long-running batch builds are better suited to Spark's retry and spill behaviour).</dd>
-              <dt>Trade-off</dt><dd>Two sets of macros and some adapter feature gaps, such as fewer incremental strategies on the Impala side. Dependencies across the two projects live in Airflow, not in dbt's <code>ref()</code>.</dd>
+              <dt>Trade-off</dt><dd>Two sets of macros, and features that differ between adapters. Dependencies across the two sides live in Airflow, not in dbt's <code>ref()</code>.</dd>
             </dl>
           </div>
 
@@ -278,7 +280,7 @@
               <dt>Context</dt><dd>Customer 360 and Distributor 360 dashboards ask the same wide questions again and again. On Impala, joining a large fact to five dimensions on every filter change is slow and expensive.</dd>
               <dt>Decision</dt><dd>Model conformed facts and dimensions first. Then build denormalised One Big Tables (OBTs) from them in dbt for the serving layer. OBTs are always rebuilt from the star and never edited directly.</dd>
               <dt>Alternatives</dt><dd>OBT only (each table repeats the business logic, and definitions drift apart). Star only (correct, but join-heavy dashboards).</dd>
-              <dt>Trade-off</dt><dd>Two layers to keep in sync and more storage. dbt dependencies rebuild the OBTs after the star, and tests check that OBT totals match fact totals.</dd>
+              <dt>Trade-off</dt><dd>Two layers to keep in sync and more storage. dbt dependencies can rebuild the OBTs after the star, and tests can check that OBT totals match fact totals.</dd>
             </dl>
           </div>
 
@@ -296,7 +298,7 @@
             <div class="decision-head"><span class="decision-id">D-05</span><h3>Classify PII once at bronze and let lineage carry it</h3></div>
             <dl class="decision-body">
               <dt>Context</dt><dd>Investor PII such as PAN and contact details gets copied into silver, gold and the OBTs. Tagging every copy by hand will miss one eventually.</dd>
-              <dt>Decision</dt><dd>When a table is onboarded, its PII columns are classified in Apache Atlas at the bronze layer. Atlas propagates classifications along lineage to the tables and columns derived from them, and access policy keys off the classification.</dd>
+              <dt>Decision</dt><dd>Classify a table's PII columns in Apache Atlas at the bronze layer when it is onboarded. Atlas can propagate classifications along lineage to derived tables and columns, and access policy can key off the classification.</dd>
               <dt>Alternatives</dt><dd>Masking in SQL in each copy, or physically separate PII and non-PII databases.</dd>
               <dt>Trade-off</dt><dd>Propagation is only as good as lineage, so every write has to go through Spark or dbt where lineage is captured. Propagation can also over-tag, for example a count derived from a PII column, which then needs propagation blocked on that edge.</dd>
             </dl>
@@ -322,7 +324,7 @@
 
         <section class="cs-section" id="model">
           <h2><span class="num">05</span>Data model: Customer 360 and Distributor 360</h2>
-          <p>Gold follows Kimball-style dimensional modelling. The core is a transaction fact at the grain of <strong>one row per investor transaction</strong>: a purchase, a redemption, a SIP instalment, or one leg of a switch. It joins to five conformed dimensions.</p>
+          <p>Customer 360 and Distributor 360 use fact and dimension models plus One Big Tables, built in dbt. The model below is a typical shape for mutual fund data, with a transaction fact at the grain of <strong>one row per investor transaction</strong>: a purchase, a redemption, a SIP instalment, or one leg of a switch.</p>
 
           <figure class="diagram compact">
             <div class="diagram-scroll">
@@ -352,16 +354,16 @@
 </svg>
 <!--/DG:sbi-model-->
             </div>
-            <figcaption><span><b>Figure 2.</b> The star is the source of truth. The OBTs are flattened from it and never edited directly.</span></figcaption>
+            <figcaption><span><b>Figure 2. Reference design.</b> The star is the source of truth. The OBTs are flattened from it and never edited directly.</span></figcaption>
           </figure>
 
           <ul class="cs-list">
-            <li><strong>Investor, keyed on PAN.</strong> PAN is the identifier KYC is built on, so one investor with folios in several schemes resolves to one row. Records without a usable PAN get a surrogate key and a flag rather than being dropped.</li>
+            <li><strong>Investor, keyed on PAN.</strong> PAN is the identifier KYC is built on, so one investor with several folios resolves to one row. Records without a usable PAN should get a surrogate key and a flag rather than being dropped.</li>
             <li><strong>Folio.</strong> The account an investor holds with the AMC. One investor can have many folios, and a folio can have joint holders, so folio is its own dimension rather than an attribute of the investor.</li>
-            <li><strong>Distributor, keyed on ARN.</strong> The ARN is the AMFI Registration Number every mutual fund distributor holds. Direct-plan transactions have no distributor and point to a single "direct" member.</li>
+            <li><strong>Distributor, keyed on ARN.</strong> The ARN is the AMFI Registration Number a mutual fund distributor holds. Direct-plan transactions have no distributor and can point to a single "direct" member.</li>
             <li><strong>Scheme</strong> carries plan (direct or regular), option (growth or IDCW) and SEBI scheme category. <strong>Date</strong> carries the calendar, the fiscal year and a business-day flag.</li>
           </ul>
-          <p>PMS and AIF data follow the same pattern with their own facts, sharing the investor and distributor dimensions. That shared dimension is what lets a 360 view show one investor across all three businesses.</p>
+          <p>PMS and AIF data can follow the same pattern with their own facts. Sharing the investor and distributor dimensions is what would let a 360 view show one investor across all three businesses.</p>
 
           <div class="code-block">
             <div class="code-block-header"><span>models/gold/obt/customer_360.sql · dbt-impala, simplified</span></div>
@@ -389,7 +391,7 @@ left join txn t on t.investor_key = i.investor_key</code></pre>
 
         <section class="cs-section" id="reconciliation">
           <h2><span class="num">06</span>Deep dive: the reconciliation gate</h2>
-          <p>Reconciliation answers one question: <strong>does what landed in bronze match the source, for this table and this date window?</strong> It runs at three levels because each catches something the others miss, and they get more expensive as they go.</p>
+          <p>Reconciliation answers one question: <strong>does what landed in bronze match the source, for this table and this date window?</strong> I design it in three levels, because each catches something the others miss, and they get more expensive as they go.</p>
 
           <figure class="diagram compact">
             <div class="diagram-scroll">
@@ -426,18 +428,18 @@ left join txn t on t.investor_key = i.investor_key</code></pre>
 </svg>
 <!--/DG:sbi-recon-->
             </div>
-            <figcaption><span><b>Figure 3.</b> Both sides are read for the same window, checked at three levels, and recorded. One failed check holds the batch.</span></figcaption>
+            <figcaption><span><b>Figure 3. Reference design.</b> Both sides are read for the same window, checked at three levels, and recorded. One failed check holds the batch.</span></figcaption>
           </figure>
 
           <ol class="cs-list">
-            <li><strong>L1, row counts</strong> per table and partition. Cheap, runs on every table every time. Catches missed partitions, failed pulls and duplicate loads.</li>
+            <li><strong>L1, row counts</strong> per table and partition. Cheap enough to run every time. Catches missed partitions, failed pulls and duplicate loads.</li>
             <li><strong>L2, aggregate checksums</strong> such as <code>sum(amount)</code> and <code>sum(units)</code> per business date. Catches truncation, precision loss and rows that changed value while counts still match.</li>
             <li><strong>L3, keyed row hashes.</strong> A hash of the normalised row per primary key, compared with a full outer join. The most expensive level, and the only one that tells you <em>which</em> rows differ: missing in bronze, extra in bronze, or changed.</li>
           </ol>
-          <p>Every check writes a row to a <code>recon_audit</code> table: run, table, level, expected, actual, status and cause. The Airflow task that promotes to silver reads that table and only proceeds if every check for the batch passed. A dashboard on the same table shows trends per table.</p>
+          <p>Each check should write a row to an audit table: run, table, level, expected, actual, status and cause. The task that promotes to silver can then read that table and proceed only if every check for the batch passed.</p>
 
           <div class="code-block">
-            <div class="code-block-header"><span>recon_l3.py · simplified from the framework</span></div>
+            <div class="code-block-header"><span>recon_l3.py · illustrative sketch</span></div>
             <pre><code>from pyspark.sql import functions as F
 
 def row_hashes(df, keys, cols, scale=6):
@@ -465,50 +467,50 @@ def l3_compare(src, brz, keys, cols):
                       .otherwise("match").alias("result")))</code></pre>
           </div>
 
-          <h3>What the 99% means, and what happens to the rest</h3>
-          <p>On the 5TB+ the pipelines ingest, 99% of the data reconciled exactly against the source on the first comparison. The remaining differences were not waved through. Each one was traced, and they fell into a small number of known causes:</p>
+          <h3>The 99%, and what to look for in the rest</h3>
+          <p>The pipelines ingested 5TB+ at 99% reconciliation accuracy against the source systems. In a setup like this, with three database engines and scheduled pulls, these are the usual causes of differences:</p>
           <ul class="cs-list">
-            <li><strong>Late source-side corrections.</strong> Rows corrected at the source after the extract window. The next incremental pull picks them up, and the check is re-run for that date.</li>
-            <li><strong>Precision and time differences.</strong> Different numeric scales across engines, SQL Server's <code>datetime</code> rounding, and MariaDB <code>TIMESTAMP</code> values that are converted to the session time zone on read. These are fixed by normalising before comparison, not by loosening the check.</li>
-            <li><strong>Deletes.</strong> Watermark pulls never see a hard-deleted row, and soft-deleted rows are flagged differently in each system. Tables with deletes get a periodic key-only L3 comparison to find rows that no longer exist at source.</li>
+            <li><strong>Late source-side corrections.</strong> Rows corrected at the source after the extract window. The next incremental pull picks them up, and the check can be re-run for that date.</li>
+            <li><strong>Precision and time differences.</strong> Different numeric scales across engines, SQL Server's <code>datetime</code> rounding, and MariaDB <code>TIMESTAMP</code> values converted to the session time zone on read. Fix these by normalising before comparison, not by loosening the check.</li>
+            <li><strong>Deletes.</strong> Watermark pulls never see a hard-deleted row. A periodic key-only comparison finds rows that no longer exist at source.</li>
           </ul>
-          <p>Each cause is recorded as a documented exception for that table, with the rule that explains it. Anything that doesn't match a documented cause still blocks promotion.</p>
+          <p>Known causes are best recorded as documented exceptions for each table. Anything unexplained should block promotion.</p>
           <p>See also the <a class="inline" href="../frameworks.html#reconciliation">reconciliation framework</a> write-up.</p>
         </section>
 
         <section class="cs-section" id="runtime">
-          <h2><span class="num">07</span>Runtime: where the 90% came from</h2>
-          <p>Part of the work was moving existing on-prem analytics workloads onto the platform. These jobs ran one after another on a fixed schedule, and most reloaded full tables on every run. The 90% reduction in pipeline runtime came from changing how the work was scheduled and how much of it was done, not from bigger hardware.</p>
+          <h2><span class="num">07</span>Runtime: the 90% reduction</h2>
+          <p>Part of the work was migrating on-prem analytics workloads. AI-assisted tooling, Airflow orchestration and custom Python frameworks cut pipeline runtime by 90%. These are the changes that usually matter most in this kind of migration:</p>
           <ul class="cs-list">
-            <li><strong>Dependencies instead of a sequence.</strong> Airflow DAGs declare real dependencies, so independent jobs run at the same time. Runtime is set by the critical path, not the sum of every job.</li>
-            <li><strong>Incremental instead of full reloads.</strong> Watermark-based ingestion, and gold models that overwrite only the business-date partitions touched by new data.</li>
-            <li><strong>Set-based work on the cluster.</strong> Logic that processed data in application code was rewritten as Spark and Impala SQL, so it runs in parallel next to the data.</li>
-            <li><strong>One framework, not per-job scripts.</strong> The custom Python framework gives every job the same retries, logging and audit, so a failure re-runs one task instead of the whole chain.</li>
+            <li><strong>Dependencies instead of a sequence.</strong> Airflow DAGs declare real dependencies, so independent jobs can run at the same time. Runtime is set by the critical path, not the sum of every job.</li>
+            <li><strong>Incremental instead of full reloads.</strong> Load and rebuild only what changed.</li>
+            <li><strong>Set-based work on the cluster.</strong> Logic moved from application code to Spark and Impala SQL runs in parallel, next to the data.</li>
+            <li><strong>One framework, not per-job scripts.</strong> Shared retries, logging and audit mean a failure re-runs one task instead of the whole chain.</li>
           </ul>
-          <p>The conversions were AI-assisted. A model drafted the translation of legacy logic into dbt models and PySpark. Nothing shipped on the draft alone: each migrated pipeline ran alongside the legacy job and its output was compared with the same reconciliation checks before cut-over.</p>
-          <p>See also the <a class="inline" href="../frameworks.html#ai-migration">AI-assisted migration toolkit</a>.</p>
+          <p>The migration was AI-assisted. My rule for that kind of work is that a model drafts and data decides: compare the new output with the legacy output before cutting over.</p>
+          <p>See also the <a class="inline" href="../frameworks.html#ai-migration">AI-assisted migration process</a>.</p>
         </section>
 
         <section class="cs-section" id="governance">
           <h2><span class="num">08</span>Governance: PII tags and lineage</h2>
-          <p>Governance is set up when a table is onboarded, not afterwards. The <code>pii_columns</code> in a table's config are classified as PII in Apache Atlas at the bronze layer. From there, Atlas classification propagation carries the tag to every column and table derived from them, as long as lineage connects them.</p>
+          <p>I implemented PII tagging in Apache Atlas and lineage tracking across Spark and dbt pipelines. The pattern I recommend is to tag PII when a table is onboarded, not afterwards, and let lineage carry the tag to derived tables.</p>
           <ul class="cs-list">
-            <li><strong>Lineage from Spark and Impala</strong> comes from the Atlas hooks that Cloudera ships for Spark and Impala, so ingestion and dbt model runs both show up as process entities.</li>
-            <li><strong>dbt context</strong> such as model descriptions and owners is published to Atlas from dbt's <code>manifest.json</code>, so the lineage graph carries business meaning, not only table names.</li>
-            <li><strong>Access</strong> is enforced with Ranger tag-based policies on the PII classification: masked for most roles, visible only to roles that need it.</li>
+            <li><strong>Lineage</strong> connects ingestion and dbt model runs, so a derived table can be traced back to its sources.</li>
+            <li><strong>dbt context</strong>, such as model descriptions and owners, can be added so the lineage graph carries business meaning, not only table names.</li>
+            <li><strong>Access</strong> policies can key off the PII tag: masked for most roles, visible only to roles that need it.</li>
           </ul>
-          <p>The practical result: when a SEBI report or a dashboard number is questioned, the lineage graph shows the path from the report table back to the source table, and which columns on that path hold PII.</p>
+          <p>The practical value: when a report number is questioned, lineage shows the path back to the source table, and which columns on that path hold PII.</p>
         </section>
 
         <section class="cs-section" id="team">
           <h2><span class="num">09</span>Leading the team</h2>
-          <p>I led a team of four data engineers from the first design through to production support. A team that size can't run a platform made of one-off pipelines, so most of my effort went into patterns, reviews and people.</p>
+          <p>I led a team of four data engineers through the design and setup, mentored them, and set the engineering standards. A small team can't run a platform made of one-off pipelines, so this is how I like to run one:</p>
           <ul class="cs-list">
-            <li><strong>Clear ownership.</strong> Each engineer owned a slice of the platform end to end, either a group of source systems or a layer such as the dbt models, including its runbook. Runbooks meant anyone could support any part.</li>
-            <li><strong>Design before build.</strong> Short design docs for choices that are hard to reverse: table layout, the ingestion pattern for a table, the grain of a model. Reviewed with the team and, where it affected them, with client architects.</li>
-            <li><strong>Standards in review.</strong> Every change went through pull request review. Every model key had dbt <code>unique</code> and <code>not_null</code> tests, every foreign key a <code>relationships</code> test, and no table reached production without a reconciliation config.</li>
-            <li><strong>Mentoring.</strong> Pairing on Spark tuning and dimensional modelling, and having engineers present their own designs in review rather than presenting for them.</li>
-            <li><strong>Working across teams.</strong> With reporting and compliance teams on SEBI report definitions, with DBAs on extract windows and read access, and with business users on what Customer 360 and Distributor 360 should answer.</li>
+            <li><strong>Clear ownership.</strong> Each engineer owns a slice of the platform, and shared runbooks mean anyone can support any part.</li>
+            <li><strong>Design before build.</strong> Short design docs for choices that are hard to reverse: table layout, ingestion pattern, the grain of a model.</li>
+            <li><strong>Standards in review.</strong> Changes go through review, model keys have uniqueness and not-null tests, and new tables come with a reconciliation config.</li>
+            <li><strong>Mentoring.</strong> Pairing on hard problems, and having engineers present their own designs.</li>
+            <li><strong>Working across teams.</strong> On this platform I worked directly with business stakeholders on SEBI regulatory reporting and executive dashboards.</li>
           </ul>
         </section>
 
@@ -516,35 +518,35 @@ def l3_compare(src, brz, keys, cols):
           <h2><span class="num">10</span>Results</h2>
           <div class="results-table-wrap">
             <table class="results-table">
-              <thead><tr><th>Outcome</th><th>Result</th><th>How it was measured</th></tr></thead>
+              <thead><tr><th>Outcome</th><th>Result</th><th>What it covers</th></tr></thead>
               <tbody>
                 <tr><td>Source data in scope</td><td class="good">40TB</td><td>Combined size of the Oracle, SQL Server and MariaDB sources covered by the ingestion frameworks</td></tr>
-                <tr><td>Data through production pipelines</td><td class="good">5TB+</td><td>Data ingested by the pipelines into the lakehouse</td></tr>
-                <tr><td>Reconciliation accuracy</td><td class="good">99%</td><td>Data matching source exactly on first comparison; remaining differences traced to documented causes</td></tr>
-                <tr><td>Runtime of migrated workloads</td><td class="good">−90%</td><td>Pipeline runtime before vs. after moving to Airflow orchestration and the Python framework</td></tr>
-                <tr><td>PII governance</td><td class="good">Tagged at bronze</td><td>Atlas classifications set on onboarding and propagated through lineage</td></tr>
-                <tr><td>Team</td><td class="good">4 engineers</td><td>Led from greenfield design to production support</td></tr>
+                <tr><td>Data ingested</td><td class="good">5TB+</td><td>Ingested through the pipelines I built</td></tr>
+                <tr><td>Reconciliation accuracy</td><td class="good">99%</td><td>Ingested data reconciled against the source systems</td></tr>
+                <tr><td>Runtime of migrated workloads</td><td class="good">−90%</td><td>Migrated on-prem workloads, with Airflow orchestration and custom Python frameworks</td></tr>
+                <tr><td>PII governance</td><td class="good">Apache Atlas</td><td>PII tagging, plus lineage across Spark and dbt pipelines</td></tr>
+                <tr><td>Team</td><td class="good">4 engineers</td><td>Led through greenfield design and setup</td></tr>
               </tbody>
             </table>
           </div>
-          <p>See also the <a class="inline" href="../frameworks.html#ingestion">metadata-driven ingestion framework</a> behind both ingestion engines.</p>
+          <p>See also the <a class="inline" href="../frameworks.html#ingestion">metadata-driven ingestion framework</a> design.</p>
         </section>
 
         <section class="cs-section" id="retro">
           <h2><span class="num">11</span>Retrospective</h2>
           <div class="retro-grid">
             <div class="retro-card keep">
-              <h4>What I'd keep</h4>
+              <h4>What I'd insist on</h4>
               <ul>
-                <li>Reconciliation as a gate. It turned "is this number right?" into a table you can query.</li>
+                <li>Reconciliation as a gate. It turns "is this number right?" into something you can query.</li>
                 <li>Star schema first, OBTs derived from it. Fast dashboards without duplicated logic.</li>
                 <li>One config contract for both ingestion engines.</li>
               </ul>
             </div>
             <div class="retro-card change">
-              <h4>What I'd do differently</h4>
+              <h4>What I'd do today</h4>
               <ul>
-                <li>Build the reconciliation framework before the first pipeline, not alongside it.</li>
+                <li>Build reconciliation before the first pipeline, not after.</li>
                 <li>Use Apache Iceberg tables on Cloudera for silver and gold, for ACID merges, time travel and less metadata-refresh work between Spark and Impala.</li>
                 <li>Agree data contracts with source application teams up front, especially for schema changes and how deletes are flagged.</li>
                 <li>Use log-based CDC for the highest-churn tables instead of watermarks, so hard deletes are captured rather than found later.</li>
@@ -557,9 +559,9 @@ def l3_compare(src, brz, keys, cols):
             <div class="stack-group"><h4>Sources &amp; ingest</h4><div class="tags"><span class="tag">Oracle</span><span class="tag">SQL Server</span><span class="tag">MariaDB</span><span class="tag">Apache NiFi</span><span class="tag">Spark JDBC</span></div></div>
             <div class="stack-group"><h4>Platform</h4><div class="tags"><span class="tag">Cloudera On-Premise</span><span class="tag">HDFS</span><span class="tag">Hive Metastore</span><span class="tag">Spark</span></div></div>
             <div class="stack-group"><h4>Model &amp; serve</h4><div class="tags"><span class="tag">dbt-spark</span><span class="tag">dbt-impala</span><span class="tag">Impala</span></div></div>
-            <div class="stack-group"><h4>Orchestrate &amp; govern</h4><div class="tags"><span class="tag">Airflow</span><span class="tag">Python</span><span class="tag">Apache Atlas</span><span class="tag">Apache Ranger</span></div></div>
+            <div class="stack-group"><h4>Orchestrate &amp; govern</h4><div class="tags"><span class="tag">Airflow</span><span class="tag">Python</span><span class="tag">Apache Atlas</span></div></div>
           </div>
-          <p style="margin-top: 24px; font-size: 0.85rem; color: var(--muted);">Diagrams and code are simplified and use illustrative table names. Client-confidential details are left out.</p>
+          <p style="margin-top: 24px; font-size: 0.85rem; color: var(--muted);">Diagrams and code are reference examples and use illustrative table names. Client-confidential details are left out.</p>
         </section>
       </article>
 

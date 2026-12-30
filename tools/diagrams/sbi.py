@@ -13,7 +13,7 @@ def arch():
                 'and holds failing ones. Gold star schemas and One Big Tables are built with dbt on Impala and '
                 'served through Impala to dashboards, SEBI reporting and the Customer 360 and Distributor 360 '
                 'service layers. Airflow and a Python framework orchestrate every step; Hive Metastore, Apache '
-                'Atlas and Apache Ranger provide metadata, PII classification, lineage and access policy.')
+                'Atlas and access policies cover metadata, PII classification, lineage and access.')
     # zones
     d.zone(16, 40, 150, 350, 'Sources', 'source')
     d.zone(178, 40, 186, 350, 'Ingestion', 'ingest')
@@ -54,7 +54,7 @@ def arch():
     d.node('audit', 410, 444, 166, 'ops', 'Trust', 'Recon audit', ['results per run', 'exception register'])
     d.node('hms', 626, 444, 140, 'gov', 'Metadata', 'Hive Metastore', ['shared schemas', 'Spark · Impala'])
     d.node('atlas', 776, 444, 140, 'gov', 'Catalog', 'Apache Atlas', ['PII classification', 'lineage graph'])
-    d.node('ranger', 926, 444, 140, 'gov', 'Access', 'Apache Ranger', ['tag-based policy', 'PII masking'])
+    d.node('ranger', 926, 444, 140, 'gov', 'Access', 'Access policy', ['follows PII tags'])
 
     s, n, j = d['src'], d['nifi'], d['sjdbc']
     d.arrow([s.r, (170, s.cy), (170, n.cy), n.l])

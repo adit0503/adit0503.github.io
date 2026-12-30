@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Case Study: CDC Lakehouse at 8TB/day — Aditya Shashank Chavan</title>
-    <meta name="description" content="How I designed a config-driven, idempotent CDC ingestion framework on AWS — Oracle GoldenGate to Apache Iceberg and Hudi on S3 — processing 8TB+ daily with 33% lower compute cost." />
+    <meta name="description" content="How I designed a modular CDC ingestion framework on AWS — Oracle GoldenGate to Apache Iceberg and Hudi on S3 — processing 8TB+ daily with 33% lower compute cost." />
     <link rel="canonical" href="https://adit0503.github.io/pages/case-studies/kotak-cdc-lakehouse.html" />
     <meta property="og:title" content="CDC Lakehouse at 8TB/day — Case Study" />
-    <meta property="og:description" content="Oracle GoldenGate → S3 → Spark → Iceberg/Hudi. Design decisions, merge semantics, and the tuning behind a 33% cost reduction." />
+    <meta property="og:description" content="Oracle GoldenGate → S3 → Spark → Iceberg/Hudi. Design choices, merge semantics, and the tuning behind a 33% cost reduction." />
     <meta property="og:type" content="article" />
     <meta property="og:url" content="https://adit0503.github.io/pages/case-studies/kotak-cdc-lakehouse.html" />
     <meta property="og:image" content="https://adit0503.github.io/img/og-card.png" />
@@ -59,8 +59,8 @@
             <span class="tag">Change Data Capture</span>
             <span class="tag">AWS Lakehouse</span>
           </div>
-          <h1 class="animate-in">An idempotent CDC lakehouse that ingests 8TB+ a day from Oracle</h1>
-          <p class="cs-lede animate-in" style="--delay: 0.1s">Kotak Mutual Fund needed its Oracle systems of record available for analytics within the same business day, without putting query load on production databases. I led the design of a config-driven ingestion framework: GoldenGate captures every change, Spark merges it into Apache Iceberg and Hudi tables on S3, and Lake Formation governs who sees what.</p>
+          <h1 class="animate-in">A CDC lakehouse that ingests 8TB+ a day from Oracle</h1>
+          <p class="cs-lede animate-in" style="--delay: 0.1s">For Kotak Mutual Fund, I led the design and development of a modular ingestion framework that processes 8TB+ a day. Oracle GoldenGate captures changes, Spark on EMR and Glue writes them to Apache Iceberg and Hudi tables on S3, and Lake Formation controls access.</p>
 
           <dl class="cs-facts animate-in" style="--delay: 0.15s">
             <div><dt>Client</dt><dd>Kotak Mutual Fund</dd></div>
@@ -74,24 +74,26 @@
             <div class="cs-metric">
               <span class="cs-metric-value">8TB+</span>
               <span class="cs-metric-label">processed daily</span>
-              <span class="cs-metric-how">Change volume landed and merged per day across onboarded tables</span>
+              <span class="cs-metric-how">Daily volume through the ingestion framework</span>
             </div>
             <div class="cs-metric">
               <span class="cs-metric-value">−33%</span>
               <span class="cs-metric-label">compute cost</span>
-              <span class="cs-metric-how">EMR + Glue spend for the same workload, before vs. after tuning</span>
+              <span class="cs-metric-how">From Spark tuning: shuffles, partitioning and compaction</span>
             </div>
             <div class="cs-metric">
               <span class="cs-metric-value">−55%</span>
               <span class="cs-metric-label">deployment time</span>
-              <span class="cs-metric-how">On-prem workloads migrated with AI-assisted conversion and validation</span>
+              <span class="cs-metric-how">On-prem workloads moved with AI-assisted conversion and validation</span>
             </div>
             <div class="cs-metric">
-              <span class="cs-metric-value">0</span>
-              <span class="cs-metric-label">SLA breaches from backfills</span>
-              <span class="cs-metric-how">Historical backfills ran isolated from daily scheduled jobs</span>
+              <span class="cs-metric-value">Off-peak</span>
+              <span class="cs-metric-label">sales datamart backfills</span>
+              <span class="cs-metric-how">Isolated by partition, to keep the impact on daily jobs minimal</span>
             </div>
           </div>
+
+          <div class="applied" style="margin: 24px 0 0;"><span class="applied-k">How to read this</span><p>The tools and headline results come from the project. The design detail, diagrams and code are a reference design: how I approach this kind of system, not an exact record of what was deployed.</p></div>
 
           <nav class="cs-toc" aria-label="On this page">
             <a href="#context">Context</a>
@@ -111,13 +113,13 @@
 
         <section class="cs-section" id="context">
           <h2><span class="num">01</span>Context &amp; problem</h2>
-          <p>A mutual fund's operational truth lives in Oracle: investor folios, purchase and redemption transactions, NAV history, distributor and brokerage records. Analytics teams were working from <strong>nightly full extracts</strong>. That approach had three problems:</p>
+          <p>A mutual fund's operational truth lives in Oracle: investor folios, transactions, NAV history and distributor records. Feeding analytics with <strong>large scheduled extracts</strong> usually brings three problems:</p>
           <ul class="cs-list">
-            <li><strong>Stale data.</strong> Business users were always a day behind, which matters during NFO windows, month-end closes and regulatory cut-offs.</li>
-            <li><strong>Load on production.</strong> Large <code>SELECT</code>-based extracts competed with OLTP traffic on the systems that process investor transactions.</li>
-            <li><strong>Missed deletes.</strong> Query-based incremental loads (<code>WHERE last_updated &gt; ?</code>) can't see hard deletes and depend on audit columns that aren't maintained consistently across applications.</li>
+            <li><strong>Stale data.</strong> Business users are always a load behind, which matters around month-end closes and regulatory cut-offs.</li>
+            <li><strong>Load on production.</strong> Large <code>SELECT</code>-based extracts compete with the systems that process investor transactions.</li>
+            <li><strong>Missed deletes.</strong> Query-based incremental loads (<code>WHERE last_updated &gt; ?</code>) can't see hard deletes, and depend on every application maintaining its audit columns.</li>
           </ul>
-          <p>The goal was a lakehouse on AWS that mirrors the Oracle estate accurately, inserts, updates and deletes included. It also had to keep history for audit, scale to terabytes of daily change, and let the team onboard new tables without writing new pipelines.</p>
+          <p>The aim of a design like this is a lakehouse on AWS that mirrors the Oracle source accurately, keeps history, scales to terabytes of daily change, and doesn't need a new pipeline for every table.</p>
         </section>
 
         <section class="cs-section" id="requirements">
@@ -148,7 +150,7 @@
 
         <section class="cs-section" id="architecture">
           <h2><span class="num">03</span>Architecture</h2>
-          <p>The design separates <strong>capturing</strong> change from <strong>applying</strong> it. GoldenGate's job is to deliver an ordered, durable stream of changes. Spark's job is to turn that stream into correct tables. A metadata registry ties the two together, so every table follows the same path.</p>
+          <p>The design separates <strong>capturing</strong> change from <strong>applying</strong> it. GoldenGate delivers an ordered, durable stream of changes. Spark turns that stream into correct tables. A metadata registry ties the two together, so every table can follow the same path.</p>
 
           <figure class="diagram wide">
             <div class="diagram-scroll">
@@ -187,7 +189,7 @@
 <g class="dg-node source"><rect x="30" y="138" width="144" height="122" rx="10"/><text class="dg-k" x="42" y="162">System of record</text><text class="dg-t" x="42" y="182">Oracle OLTP</text><text class="dg-s" x="42" y="198">transactions</text><text class="dg-s" x="42" y="214">folios · NAV</text><text class="dg-s" x="42" y="230">distributors</text><text class="dg-s dg-m" x="42" y="246">redo / archive logs</text></g>
 <g class="dg-node ingest"><rect x="214" y="66" width="160" height="74" rx="10"/><text class="dg-k" x="226" y="90">CDC</text><text class="dg-t" x="226" y="110">GoldenGate Extract</text><text class="dg-s" x="226" y="126">reads redo logs</text></g>
 <g class="dg-node ingest"><rect x="214" y="162" width="160" height="74" rx="10"/><text class="dg-k" x="226" y="186">Durable</text><text class="dg-t" x="226" y="206">Trail files</text><text class="dg-s" x="226" y="222">SCN-ordered</text></g>
-<g class="dg-node ingest"><rect x="214" y="258" width="160" height="74" rx="10"/><text class="dg-k" x="226" y="282">Delivery</text><text class="dg-t" x="226" y="302">GG for Big Data</text><text class="dg-s" x="226" y="318">S3 handler · Avro</text></g>
+<g class="dg-node ingest"><rect x="214" y="258" width="160" height="74" rx="10"/><text class="dg-k" x="226" y="282">Delivery</text><text class="dg-t" x="226" y="302">GG for Big Data</text><text class="dg-s" x="226" y="318">writes to S3</text></g>
 <g class="dg-node bronze"><rect x="412" y="66" width="140" height="106" rx="10"/><text class="dg-k" x="424" y="90">Bronze</text><text class="dg-t" x="424" y="110">Change log</text><text class="dg-s" x="424" y="126">append-only</text><text class="dg-s dg-m" x="424" y="142">op · scn · pos</text><text class="dg-s" x="424" y="158">by ingest_date</text></g>
 <g class="dg-node ingest"><rect x="576" y="66" width="140" height="106" rx="10"/><text class="dg-k" x="588" y="90">Process</text><text class="dg-t" x="588" y="110">Spark merge</text><text class="dg-s" x="588" y="126">EMR: large tables</text><text class="dg-s" x="588" y="142">Glue: long tail</text><text class="dg-s" x="588" y="158">dedupe → MERGE</text></g>
 <g class="dg-node silver"><rect x="740" y="66" width="140" height="106" rx="10"/><text class="dg-k" x="752" y="90">Silver</text><text class="dg-t" x="752" y="110">Current state</text><text class="dg-s" x="752" y="126">Iceberg: analytics</text><text class="dg-s" x="752" y="142">Hudi MoR: churn</text><text class="dg-s" x="752" y="158">upserts + deletes</text></g>
@@ -220,7 +222,7 @@
 <!--/DG:kotak-arch-->
             </div>
             <figcaption>
-              <span><b>Figure 1.</b> End-to-end CDC lakehouse. Numbers match the walkthrough below.</span>
+              <span><b>Figure 1. Reference design.</b> End-to-end CDC lakehouse. Numbers match the walkthrough below.</span>
               <span class="dg-legend">
                 <span style="--c: var(--dg-ingest)"><i></i>Capture &amp; compute</span>
                 <span style="--c: var(--dg-bronze)"><i></i>Bronze</span>
@@ -234,27 +236,27 @@
 
           <ol class="steps">
             <li><strong>Log-based capture.</strong> GoldenGate Extract reads Oracle redo and archive logs and writes committed transactions to trail files in commit (SCN) order. Production databases never see an extract query.</li>
-            <li><strong>Delivery to S3.</strong> The GoldenGate for Big Data handler writes trail records to an S3 landing area as Avro. Each record carries the operation type (<code>I/U/D</code>), commit SCN, trail position and operation timestamp.</li>
+            <li><strong>Delivery to S3.</strong> Trail records are delivered to an S3 landing area. Each record needs the operation type (<code>I/U/D</code>), commit SCN, trail position and operation timestamp.</li>
             <li><strong>Bronze change log.</strong> Records are appended unchanged, partitioned by ingest date. This layer is the replay source: any silver or gold table can be rebuilt from it.</li>
-            <li><strong>Spark merge.</strong> For each table in the registry, a job reads new bronze files, keeps only the latest change per primary key, and runs a conditional <code>MERGE</code>. Large, high-churn tables run on EMR. The long tail of small tables runs on Glue so it doesn't keep clusters warm.</li>
-            <li><strong>Silver current state.</strong> One table per source table, matching source state as of the last applied SCN. Hudi Merge-on-Read for upsert-heavy tables, Iceberg for analytics-heavy ones (see decision 03).</li>
-            <li><strong>Gold &amp; backfill.</strong> Datamarts such as the sales datamart are built from silver. Historical backfills replay bronze history through an isolated runner that writes only to the partitions it owns, scheduled off-peak.</li>
+            <li><strong>Spark merge.</strong> For each table, a job reads new bronze files, keeps only the latest change per primary key, and runs a conditional <code>MERGE</code>. EMR suits large, high-churn tables. Glue suits a long tail of small ones.</li>
+            <li><strong>Silver current state.</strong> One table per source table, matching source state as of the last applied SCN. Hudi Merge-on-Read suits upsert-heavy tables, Iceberg suits analytics-heavy ones (see decision 03).</li>
+            <li><strong>Gold &amp; backfill.</strong> Datamarts such as the sales datamart are built from silver. Backfills run off-peak and are isolated by partition, so they stay out of the way of daily jobs.</li>
             <li><strong>Serve.</strong> Athena for analysts, Hive/Spark on EMR for downstream batch jobs, and BI and MIS reporting on gold. All of them read through the Glue Data Catalog.</li>
-            <li><strong>Control plane &amp; governance.</strong> The table registry generates the orchestration, reconciliation checks and maintenance jobs (compaction, snapshot expiry). Lake Formation enforces tag-based access at query time.</li>
+            <li><strong>Control plane &amp; governance.</strong> The registry can generate orchestration, reconciliation checks and maintenance jobs (compaction, snapshot expiry). Lake Formation enforces access at query time.</li>
           </ol>
         </section>
 
         <section class="cs-section" id="decisions">
-          <h2><span class="num">04</span>Key design decisions</h2>
-          <p>These are the decisions that shaped the system, with the alternatives I rejected and the costs I accepted.</p>
+          <h2><span class="num">04</span>Key design choices</h2>
+          <p>These are the choices I'd make for a platform like this, with the alternatives and their costs. They show my reasoning, not a log of every project decision.</p>
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-01</span><h3>Log-based CDC with GoldenGate instead of query-based incremental extracts</h3></div>
             <dl class="decision-body">
-              <dt>Context</dt><dd>Source tables lacked reliable <code>last_updated</code> columns, hard deletes happen, and production Oracle can't absorb extract load.</dd>
+              <dt>Context</dt><dd>Source tables often lack reliable <code>last_updated</code> columns, hard deletes happen, and production Oracle shouldn't carry extract load.</dd>
               <dt>Decision</dt><dd>Read redo logs with GoldenGate. Every committed change, deletes included, arrives in commit order with no query load on the source.</dd>
-              <dt>Alternatives</dt><dd>JDBC incremental pulls (miss deletes, add load); AWS DMS (viable, but GoldenGate was the client's established Oracle replication tooling).</dd>
-              <dt>Trade-off</dt><dd>Trail and process management is an extra operational surface, and supplemental logging must be enabled per table. Both are owned by the client's DBA team, with clear runbooks.</dd>
+              <dt>Alternatives</dt><dd>JDBC incremental pulls (miss deletes, add load); AWS DMS (a good fit where GoldenGate is not already available).</dd>
+              <dt>Trade-off</dt><dd>Trail and process management is an extra operational surface, and supplemental logging has to be enabled per table. Both need a clear owner, usually the DBA team.</dd>
             </dl>
           </div>
 
@@ -264,14 +266,14 @@
               <dt>Context</dt><dd>Merging straight into current-state tables is cheaper, but a bad merge or schema bug then destroys the only copy of the change.</dd>
               <dt>Decision</dt><dd>Append raw change records to bronze first. Silver is always derived, so it can be rebuilt for any table and any time range.</dd>
               <dt>Alternatives</dt><dd>Merge-on-arrival with no change log, relying on table-format time travel for recovery (snapshot retention is too short to rely on).</dd>
-              <dt>Trade-off</dt><dd>More storage. Mitigated with S3 lifecycle tiering on older bronze partitions. Replay is also what makes schema-drift quarantine (section 05) workable.</dd>
+              <dt>Trade-off</dt><dd>More storage, which S3 lifecycle tiering on older bronze partitions can offset. Replay is also what makes schema-drift quarantine (section 05) workable.</dd>
             </dl>
           </div>
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-03</span><h3>Pick the table format per workload: Hudi MoR for churn, Iceberg for analytics</h3></div>
             <dl class="decision-body">
-              <dt>Context</dt><dd>A handful of transaction tables receive most of the updates. Most other tables are read-heavy and queried ad hoc through Athena.</dd>
+              <dt>Context</dt><dd>Usually a few transaction tables receive most of the updates, while the rest are read-heavy and queried ad hoc through Athena.</dd>
               <dt>Decision</dt><dd><strong>Hudi Merge-on-Read</strong> where upsert frequency is high: updates land as log files, and compaction runs asynchronously instead of rewriting Parquet on every batch. <strong>Iceberg</strong> where read performance, hidden partitioning and Athena support matter most.</dd>
               <dt>Alternatives</dt><dd>One format everywhere: simpler to operate, but either write amplification on hot tables (Copy-on-Write) or slower reads on analytic tables.</dd>
               <dt>Trade-off</dt><dd>Two maintenance playbooks (Hudi compaction and cleaning vs. Iceberg rewrite and snapshot expiry). The registry hides this from pipeline authors, since format is one config field.</dd>
@@ -331,7 +333,7 @@
 </svg>
 <!--/DG:kotak-merge-->
             </div>
-            <figcaption><span><b>Figure 2.</b> One key, four changes, one late arrival. Only the highest SCN wins, and replays are no-ops.</span></figcaption>
+            <figcaption><span><b>Figure 2. Reference design.</b> One key, four changes, one late arrival. Only the highest SCN wins, and replays are no-ops.</span></figcaption>
           </figure>
 
           <p>Three rules make the merge deterministic and safe to replay:</p>
@@ -342,7 +344,7 @@
           </ol>
 
           <div class="code-block">
-            <div class="code-block-header"><span>merge.py · simplified from the framework</span></div>
+            <div class="code-block-header"><span>merge.py · illustrative sketch</span></div>
             <pre><code>from pyspark.sql import functions as F, Window
 
 def latest_change_per_key(changes, pk_cols, order_cols):
@@ -361,26 +363,27 @@ WHEN MATCHED AND s.op_type &lt;&gt; 'D' AND s.commit_scn &gt; t._commit_scn THEN
 WHEN NOT MATCHED AND s.op_type &lt;&gt; 'D' THEN INSERT ({cols}) VALUES ({vals})
 """  # join_on / set_clause / cols are generated from the table registry</code></pre>
           </div>
-          <p>For Hudi tables the same semantics come from configuration rather than SQL: <code>commit_scn</code> is the precombine (ordering) field, and deletes are written with <code>_hoodie_is_deleted = true</code>. Hudi then resolves "latest wins" both within the batch and against data already stored.</p>
+          <p>For Hudi tables the same semantics come from configuration rather than SQL: <code>commit_scn</code> is the precombine (ordering) field, and deletes are written with <code>_hoodie_is_deleted = true</code>.</p>
 
+          <p>One gap to close in a real system: this sketch removes deleted rows outright. If an older change could arrive after the delete, keep a tombstone with the delete's SCN so the row can't come back.</p>
           <p><a class="case-link" href="../cdc-demo.html">Try to break this merge in the interactive demo →</a></p>
 
           <h3>Schema drift</h3>
-          <p>Before each merge, the incoming Avro schema is compared with the target table. <strong>Additive changes</strong> (new nullable columns) are applied automatically with <code>ALTER TABLE … ADD COLUMN</code>, which both formats handle as a metadata-only change. <strong>Breaking changes</strong> (type narrowing, dropped or renamed key columns) send that table's batch to quarantine and raise an alert. Other tables keep flowing, and the quarantined batch replays from bronze once the change is agreed with the source team.</p>
+          <p>A safe pattern is to compare the incoming schema with the target table before each merge. <strong>Additive changes</strong> (new nullable columns) can be applied automatically with <code>ALTER TABLE … ADD COLUMN</code>, which both formats handle as a metadata-only change. <strong>Breaking changes</strong> (type narrowing, dropped or renamed key columns) should send that table's batch to quarantine and raise an alert, while other tables keep flowing. The quarantined batch replays from bronze once the change is agreed with the source team.</p>
         </section>
 
         <section class="cs-section" id="performance">
-          <h2><span class="num">06</span>Cost &amp; performance: where the 33% came from</h2>
-          <p>Once the pipelines were correct, cost was dominated by a few patterns I found by reading Spark UI stages and S3 file statistics table by table, rather than by tuning cluster sizes blindly:</p>
+          <h2><span class="num">06</span>Cost &amp; performance: tuning behind the 33%</h2>
+          <p>The 33% compute saving came from Spark tuning: shuffle optimization, dynamic partitioning and compaction. These are the patterns I look for in Spark UI stages and S3 file statistics before touching cluster sizes:</p>
           <ul class="cs-list">
-            <li><strong>Small files.</strong> Frequent micro-batches produced many small files, and merge cost grows with the number of files a merge has to scan and rewrite. Fixes: a target file size, hash write distribution on partition keys so each task writes to few partitions, and scheduled bin-pack compaction.</li>
-            <li><strong>One shuffle setting for every table.</strong> A fixed <code>spark.sql.shuffle.partitions</code> was too high for small tables and too low for the hot ones. Fixes: Adaptive Query Execution for partition coalescing and skew-join splitting, with per-table overrides from the registry.</li>
-            <li><strong>Rewriting whole marts.</strong> Gold rebuilds overwrote full tables. Switching to dynamic partition overwrite means only partitions touched by the day's changes are rewritten.</li>
-            <li><strong>Wrong engine for the long tail.</strong> A long tail of small tables kept EMR clusters busy. Moving them to Glue jobs sized to their volume freed EMR capacity for the heavy tables.</li>
+            <li><strong>Small files.</strong> Frequent micro-batches produce many small files, and merge cost grows with the number of files scanned and rewritten. Fixes: a target file size, hash write distribution on partition keys, and scheduled compaction.</li>
+            <li><strong>One shuffle setting for every table.</strong> A fixed <code>spark.sql.shuffle.partitions</code> is too high for small tables and too low for hot ones. Fixes: Adaptive Query Execution for partition coalescing and skew-join splitting, with per-table overrides.</li>
+            <li><strong>Rewriting whole marts.</strong> Dynamic partition overwrite rewrites only the partitions touched by new data, instead of the full table.</li>
+            <li><strong>Wrong engine for the long tail.</strong> Many small tables can keep an EMR cluster busy for little work. Glue jobs sized to their volume are often a better fit.</li>
           </ul>
 
           <div class="code-block">
-            <div class="code-block-header"><span>tuning.py · representative settings</span></div>
+            <div class="code-block-header"><span>tuning.py · illustrative settings</span></div>
             <pre><code>spark.conf.set("spark.sql.adaptive.enabled", "true")
 spark.conf.set("spark.sql.adaptive.coalescePartitions.enabled", "true")
 spark.conf.set("spark.sql.adaptive.skewJoin.enabled", "true")
@@ -398,16 +401,16 @@ spark.sql("""CALL glue_catalog.system.rewrite_data_files(
           </div>
 
           <h3>Backfills without hurting production</h3>
-          <p>The sales datamart needed years of history rebuilt while daily jobs kept their SLAs. The backfill runner replays bronze history in date-bounded chunks, writes only the partitions it owns (dynamic overwrite, so it never touches today's partitions), runs in an off-peak window on separate capacity, and records a checkpoint per chunk so it can stop and resume safely.</p>
+          <p>I designed the sales datamart backfills to run off-peak with partition-level isolation, so they had minimal impact on daily scheduled jobs. For long backfills, I also recommend date-bounded chunks with a checkpoint each, so a run can stop and resume safely.</p>
         </section>
 
         <section class="cs-section" id="governance">
           <h2><span class="num">07</span>Governance by default</h2>
-          <p>Access control is defined once in metadata, not per table. When a table is onboarded, the <code>pii_columns</code> in its registry entry are tagged with Lake Formation tags (for example <code>classification=pii</code>). Grants are made on tags, not on tables. A new table containing PAN or bank details is therefore protected the moment it lands, with no follow-up ticket and no window where it's exposed.</p>
+          <p>AWS Lake Formation gave the lakehouse fine-grained access control and one place to govern it. The approach I recommend is to define access once in metadata, not per table: PII columns listed in a table's registry entry get a Lake Formation tag (for example <code>classification=pii</code>), and grants are made on tags. A new table with PAN or bank details is then protected as soon as it is onboarded.</p>
           <ul class="cs-list">
-            <li><strong>Column-level:</strong> PII columns are visible only to roles granted the PII tag. Everyone else can query the table without them.</li>
-            <li><strong>Row-level:</strong> data filters restrict some datasets by business unit where required.</li>
-            <li><strong>Catalog:</strong> Iceberg and Hudi tables are registered in the Glue Data Catalog, so Athena, EMR and Glue all enforce the same policies.</li>
+            <li><strong>Column-level:</strong> PII columns are visible only to roles granted the PII tag.</li>
+            <li><strong>Row-level:</strong> data filters can restrict a dataset by business unit where that is required.</li>
+            <li><strong>Catalog:</strong> with tables registered in the Glue Data Catalog, the same policies can apply across query engines. Check format support per engine.</li>
           </ul>
         </section>
 
@@ -415,36 +418,36 @@ spark.sql("""CALL glue_catalog.system.rewrite_data_files(
           <h2><span class="num">08</span>Results</h2>
           <div class="results-table-wrap">
             <table class="results-table">
-              <thead><tr><th>Outcome</th><th>Result</th><th>How it was measured</th></tr></thead>
+              <thead><tr><th>Outcome</th><th>Result</th><th>What it covers</th></tr></thead>
               <tbody>
-                <tr><td>Daily change volume</td><td class="good">8TB+ / day</td><td>Bytes landed in bronze and merged to silver per day across onboarded tables</td></tr>
-                <tr><td>Compute cost</td><td class="good">−33%</td><td>EMR and Glue cost for the same daily workload, before vs. after the tuning above</td></tr>
-                <tr><td>Deployment time for migrated workloads</td><td class="good">−55%</td><td>Time from code conversion to production with AI-assisted conversion and automated validation, vs. manual conversion</td></tr>
-                <tr><td>Source impact</td><td class="good">No extract queries</td><td>All capture is log-based; production Oracle serves OLTP only</td></tr>
-                <tr><td>Onboarding a new table</td><td class="good">Config change</td><td>Registry entry plus review; no new pipeline code</td></tr>
+                <tr><td>Daily change volume</td><td class="good">8TB+ / day</td><td>Daily volume processed by the ingestion framework</td></tr>
+                <tr><td>Compute cost</td><td class="good">−33%</td><td>Shuffle optimization, dynamic partitioning and compaction</td></tr>
+                <tr><td>Deployment time for migrated workloads</td><td class="good">−55%</td><td>On-prem analytics workloads moved with AI-assisted conversion and validation</td></tr>
+                <tr><td>Change capture</td><td class="good">Log-based</td><td>Oracle GoldenGate captures changes in real time</td></tr>
+                <tr><td>Table formats</td><td class="good">Iceberg / Hudi</td><td>Incremental upserts, schema evolution and time-travel queries on S3</td></tr>
               </tbody>
             </table>
           </div>
-          <p>See also: the <a class="inline" href="../frameworks.html#ai-migration">AI-assisted migration toolkit</a> behind the deployment-time reduction, and the <a class="inline" href="../frameworks.html#ingestion">metadata-driven ingestion framework</a> this case study is built on.</p>
+          <p>See also: the <a class="inline" href="../frameworks.html#ai-migration">AI-assisted migration process</a> I recommend, and the <a class="inline" href="../frameworks.html#ingestion">metadata-driven ingestion framework</a> design.</p>
         </section>
 
         <section class="cs-section" id="retro">
           <h2><span class="num">09</span>Retrospective</h2>
           <div class="retro-grid">
             <div class="retro-card keep">
-              <h4>What I'd keep</h4>
+              <h4>What I'd insist on</h4>
               <ul>
-                <li>The immutable change log. Every recovery started from it.</li>
-                <li>SCN-conditional merges, which made re-running any batch safe.</li>
-                <li>Policy-by-tag governance driven from the same registry as the pipelines.</li>
+                <li>An immutable change log. Every recovery can start from it.</li>
+                <li>Merges conditional on SCN, which make re-running a batch safe.</li>
+                <li>Access control defined in metadata rather than table by table.</li>
               </ul>
             </div>
             <div class="retro-card change">
-              <h4>What I'd do differently</h4>
+              <h4>What I'd do today</h4>
               <ul>
                 <li>Put Kafka between GoldenGate and Spark for retention, replay and multiple consumers, if the client is willing to run it.</li>
                 <li>Standardise on Iceberg with merge-on-read deletes now that it's mature, so there's one maintenance playbook instead of two.</li>
-                <li>Agree on schema-change contracts with source application teams before go-live, not after the first quarantine.</li>
+                <li>Agree on schema-change contracts with source application teams before go-live.</li>
               </ul>
             </div>
           </div>
@@ -456,7 +459,7 @@ spark.sql("""CALL glue_catalog.system.rewrite_data_files(
             <div class="stack-group"><h4>Storage</h4><div class="tags"><span class="tag">S3</span><span class="tag">Apache Iceberg</span><span class="tag">Apache Hudi</span></div></div>
             <div class="stack-group"><h4>Serve &amp; govern</h4><div class="tags"><span class="tag">Athena</span><span class="tag">Hive</span><span class="tag">Glue Catalog</span><span class="tag">Lake Formation</span></div></div>
           </div>
-          <p style="margin-top: 24px; font-size: 0.85rem; color: var(--muted);">Diagrams and code are simplified and use illustrative table names. Client-confidential details are left out.</p>
+          <p style="margin-top: 24px; font-size: 0.85rem; color: var(--muted);">Diagrams and code are reference examples and use illustrative table names. Client-confidential details are left out.</p>
         </section>
       </article>
 

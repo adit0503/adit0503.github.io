@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Frameworks I've Built — Aditya Shashank Chavan</title>
-    <meta name="description" content="Reusable data engineering frameworks I designed and built: metadata-driven ingestion, reconciliation, data validation, custom Airflow operators for EMR and EKS, Iceberg table health monitoring, AI-assisted migration, and typed XML ingestion." />
+    <meta name="description" content="Data engineering frameworks from my project work: metadata-driven ingestion, reconciliation, data validation, custom Airflow operators for EMR and EKS, Iceberg table health monitoring, AI-assisted migration, and typed XML ingestion." />
     <link rel="canonical" href="https://adit0503.github.io/pages/frameworks.html" />
     <meta property="og:title" content="Frameworks I've Built — Aditya Shashank Chavan" />
-    <meta property="og:description" content="Ingestion, reconciliation, validation, orchestration, table health and migration frameworks: what each one is, where it ran, how it is designed, and what it made possible." />
+    <meta property="og:description" content="Ingestion, reconciliation, validation, orchestration, table health and migration frameworks: what each one is for, where I did the work, and the design I recommend." />
     <meta property="og:type" content="article" />
     <meta property="og:url" content="https://adit0503.github.io/pages/frameworks.html" />
     <meta property="og:image" content="https://adit0503.github.io/img/og-card.png" />
@@ -56,7 +56,9 @@
           </nav>
           <h1 class="animate-in">Frameworks I've built</h1>
           <p class="cs-lede animate-in" style="--delay: 0.1s">A pipeline solves one problem once. A framework solves a class of problems for every engineer on the team. As a lead, most of my leverage comes from the second kind: shared code that makes the correct way to ingest, check, schedule or migrate data also the easiest way.</p>
-          <p class="cs-lede animate-in" style="--delay: 0.12s; margin-top: 12px">Each block below covers what the framework is, where it ran, how it is designed, the choices behind it, and what it made possible. Code is simplified and table names are illustrative.</p>
+          <p class="cs-lede animate-in" style="--delay: 0.12s; margin-top: 12px">Each block covers what the framework is for, where I did the work, and the design I recommend.</p>
+
+          <div class="applied" style="margin: 24px 0 0;"><span class="applied-k">How to read this</span><p>I built ingestion, validation, orchestration, monitoring and migration tooling on the projects named in each block. The detailed designs and code are reference versions: how I'd build each one, not the client's code.</p></div>
 
           <nav class="cs-toc" aria-label="On this page">
             <a href="#ingestion">Ingestion</a>
@@ -78,8 +80,8 @@
             <h2>Metadata-driven ingestion framework</h2>
             <span class="fw-used">Kotak Mutual Fund · SBI Funds Management</span>
           </div>
-          <p>One codebase ingests every table. Each source table is a registry entry, not a pipeline. The entry says where the data comes from, how to read it, where it goes and in which format. The framework turns that into extract, transform, write and post-write steps, and generates the Airflow DAG that runs them.</p>
-          <p>At Kotak Mutual Fund it lands 8TB+ of Oracle GoldenGate change data a day into Apache Iceberg and Hudi tables on S3, on EMR and Glue. At SBI Funds the same design ran on Cloudera with NiFi and Spark across Oracle, SQL Server and MariaDB sources, for a 40TB lakehouse.</p>
+          <p>One codebase ingests every table. Each source table is a registry entry, not a pipeline. The entry says where the data comes from, how to read it, where it goes and in which format. The framework turns that into extract, transform and write steps.</p>
+          <p>At Kotak Mutual Fund I led a modular ingestion framework that processes 8TB+ a day with Oracle GoldenGate, writing Apache Iceberg and Hudi tables on S3 with EMR and Glue. At SBI Funds I led ingestion frameworks using NiFi and Spark across 40TB of Oracle, SQL Server and MariaDB sources. The design below combines what I learned from both.</p>
 
           <figure class="diagram">
             <div class="diagram-scroll">
@@ -126,7 +128,7 @@
 <!--/DG:fw-ingest-->
             </div>
             <figcaption>
-              <span><b>Figure 1.</b> Registry in, tables out. Extractors and writers are plugins chosen per table.</span>
+              <span><b>Figure 1. Reference design.</b> Registry in, tables out. Extractors and writers are plugins chosen per table.</span>
               <span class="dg-legend">
                 <span style="--c: var(--dg-ops)"><i></i>Control</span>
                 <span style="--c: var(--dg-ingest)"><i></i>Extract</span>
@@ -191,18 +193,18 @@ def run_table(spark, spec: TableSpec, run_id: str, state, hooks) -&gt; None:
               <h4>Design choices</h4>
               <ul>
                 <li><strong>Plugin interfaces.</strong> Two small abstract classes, <code>Extractor</code> and <code>Writer</code>. A new source or table format is one class and one registry key. The run loop never changes.</li>
-                <li><strong>Config validated with a schema.</strong> Registry entries are checked against a schema in CI, so a typo in a key or format fails the pull request instead of a scheduled run.</li>
+                <li><strong>Config validated with a schema.</strong> Check registry entries in CI, so a typo in a key or format fails the pull request instead of a scheduled run.</li>
                 <li><strong>An escape hatch, not more flags.</strong> Odd tables get a custom transform function (DataFrame in, DataFrame out). The config stays small and the odd logic is visible in code review.</li>
                 <li><strong>Idempotent runs.</strong> Writers merge on the primary key or overwrite only the partitions they own. The watermark is committed last. A failed or repeated run is safe to re-run.</li>
               </ul>
             </div>
             <div>
-              <h4>What it made possible</h4>
+              <h4>What it gives you</h4>
               <ul>
                 <li><strong>Onboarding a table is a config change.</strong> One registry entry plus review, no new pipeline code.</li>
-                <li><strong>8TB+ a day at Kotak</strong> through one code path, so tuning and fixes apply to every table at once.</li>
-                <li><strong>Trust and governance by default.</strong> Every table gets reconciliation, an audit trail and access tags because the hooks always run.</li>
-                <li><strong>Reuse across clients.</strong> The same design moved from Cloudera (SBI) to AWS (Kotak) by swapping plugins, not rewriting the core.</li>
+                <li><strong>One code path at scale.</strong> Tuning and fixes apply to every table at once.</li>
+                <li><strong>Trust and governance by default.</strong> Every table gets reconciliation, an audit trail and access tags, because the hooks always run.</li>
+                <li><strong>Reuse across platforms.</strong> Moving from Cloudera to AWS means swapping plugins, not rewriting the core.</li>
               </ul>
             </div>
           </div>
@@ -215,7 +217,7 @@ def run_table(spark, spec: TableSpec, run_id: str, state, hooks) -&gt; None:
             <h2>Reconciliation framework</h2>
             <span class="fw-used">SBI Funds Management</span>
           </div>
-          <p>Before a batch is promoted from bronze to silver, the framework proves it matches the source. It checks at three levels, from cheap to expensive, and writes every result to an audit table. At SBI Funds it covered 5TB+ of ingested data at 99% reconciliation accuracy. The remaining differences were investigated and documented as known exceptions rather than hidden.</p>
+          <p>Before a batch is promoted from bronze to silver, prove it matches the source. This design checks at three levels, from cheap to expensive, and writes every result to an audit table. At SBI Funds, the pipelines I built ingested 5TB+ at 99% reconciliation accuracy.</p>
 
           <figure class="diagram compact">
             <div class="diagram-scroll">
@@ -246,13 +248,13 @@ def run_table(spark, spec: TableSpec, run_id: str, state, hooks) -&gt; None:
 </svg>
 <!--/DG:fw-recon-->
             </div>
-            <figcaption><span><b>Figure 2.</b> Each level runs only if the previous one passed. All results go to the audit table.</span></figcaption>
+            <figcaption><span><b>Figure 2. Reference design.</b> Each level runs only if the previous one passed. All results go to the audit table.</span></figcaption>
           </figure>
 
           <p><strong>L1</strong> compares row counts per table and business date. <strong>L2</strong> compares sums of business measures (amounts, units) per business date, which catches truncated or mistyped values that counts miss. <strong>L3</strong> hashes every row on both sides and joins on the primary key, which tells you exactly which rows are missing, extra or different.</p>
 
           <div class="code-block">
-            <div class="code-block-header"><span>l3_row_hash.sql · Spark SQL, generated per table from the registry</span></div>
+            <div class="code-block-header"><span>l3_row_hash.sql · Spark SQL, illustrative</span></div>
             <pre><code>WITH src AS (
   SELECT folio_no, txn_id,
          md5(concat_ws('|',
@@ -286,17 +288,17 @@ WHERE  s.row_hash IS NULL OR t.row_hash IS NULL OR s.row_hash &lt;&gt; t.row_has
             <div>
               <h4>Design choices</h4>
               <ul>
-                <li><strong>Cheap checks first.</strong> Counts run on every batch. Row hashes cost a full scan of both sides, so they run when L1 and L2 pass or on a schedule for large tables.</li>
+                <li><strong>Cheap checks first.</strong> Run counts on every batch. Row hashes cost a full scan of both sides, so run them after L1 and L2 pass, or on a schedule for large tables.</li>
                 <li><strong>Hash both sides the same way.</strong> Both sides are hashed in Spark with the same casts. <code>concat_ws</code> skips NULLs, so each column is coalesced to a marker first; otherwise <code>('a', NULL)</code> and <code>(NULL, 'a')</code> hash the same.</li>
                 <li><strong>Results are data.</strong> Every check writes expected, actual and status to <code>recon_audit</code>, so trends and repeat offenders are queryable.</li>
                 <li><strong>A gate, not a report.</strong> Promotion to silver is blocked on failure. Accepted differences need a documented exception, not a silent override.</li>
               </ul>
             </div>
             <div>
-              <h4>What it made possible</h4>
+              <h4>What it gives you</h4>
               <ul>
-                <li><strong>5TB+ ingested at 99% reconciliation accuracy</strong> at SBI Funds, with the remaining differences documented as exceptions.</li>
-                <li><strong>Business sign-off on evidence.</strong> Teams could see the L2 totals match their own figures before using a table.</li>
+                <li><strong>Evidence of accuracy.</strong> Every load has a recorded result, not an assumption.</li>
+                <li><strong>Business sign-off on evidence.</strong> Teams can check that totals match their own figures before using a table.</li>
                 <li><strong>Faster root cause.</strong> L3 output lists the exact keys at fault, so an investigation starts from rows, not guesses.</li>
               </ul>
             </div>
@@ -309,8 +311,8 @@ WHERE  s.row_hash IS NULL OR t.row_hash IS NULL OR s.row_hash &lt;&gt; t.row_has
             <h2>Data validation &amp; testing framework</h2>
             <span class="fw-used">Scotts-Miracle Gro · Definity Financial · Aflac</span>
           </div>
-          <p>Reconciliation checks that data was copied correctly. Validation checks that the data itself is right. I built this three times, in a different shape for each client. At Scotts-Miracle Gro it was an automated PySpark testing framework that produced daily validation reports. At Definity Financial it was a standalone Spark SQL module for business-rule validation. At Aflac it ran the same checks across four deployed environments.</p>
-          <p>The common core: rules live in config, each rule has a severity, and an evaluator turns rules into a report table that people and the scheduler both read.</p>
+          <p>Reconciliation checks that data was copied correctly. Validation checks that the data itself is right. I built this three times, in a different shape for each client: an automated PySpark testing framework with daily validation reports at Scotts-Miracle Gro, a standalone Spark SQL module for business rules at Definity Financial, and validation frameworks across four deployed environments at Aflac.</p>
+          <p>The design I recommend: rules live in config, each rule has a severity, and an evaluator turns rules into a report table that people and the scheduler can both read.</p>
 
           <div class="code-block">
             <div class="code-block-header"><span>rules/shipments.yaml · one file per table</span></div>
@@ -325,7 +327,7 @@ rules:
           </div>
 
           <div class="code-block">
-            <div class="code-block-header"><span>validate.py · evaluator (simplified)</span></div>
+            <div class="code-block-header"><span>validate.py · evaluator (illustrative)</span></div>
             <pre><code>from pyspark.sql import functions as F
 
 
@@ -364,18 +366,18 @@ def evaluate(spark, df, rules, table, run_date):
             <div>
               <h4>Design choices</h4>
               <ul>
-                <li><strong>Rules as config.</strong> Analysts and engineers add checks without touching the evaluator. New check types are the only code change.</li>
+                <li><strong>Rules as config.</strong> People can add checks without touching the evaluator. New check types are the only code change.</li>
                 <li><strong>Severity decides behaviour.</strong> <code>fail</code> stops the pipeline. <code>warn</code> goes on the report and the run continues. This keeps strict checks strict without blocking on noise.</li>
                 <li><strong>NULL is a failure.</strong> A SQL predicate that evaluates to NULL is treated as failed, so rules can't pass by accident on missing data.</li>
-                <li><strong>Same rules, every environment.</strong> At Aflac the rule files were deployed with the code, so each of the four environments ran identical checks.</li>
+                <li><strong>Same rules, every environment.</strong> Deploy rule files with the code, so each environment runs identical checks.</li>
               </ul>
             </div>
             <div>
-              <h4>What it made possible</h4>
+              <h4>What it gives you</h4>
               <ul>
                 <li><strong>Daily validation reports</strong> at Scotts-Miracle Gro, generated automatically instead of by hand.</li>
-                <li><strong>Business rules owned as code</strong> at Definity, in a standalone module separate from the transformation jobs.</li>
-                <li><strong>Consistent quality across four environments</strong> at Aflac, so a defect found in one could be checked in all.</li>
+                <li><strong>Business rules in one place</strong>, as at Definity, separate from the transformation jobs.</li>
+                <li><strong>Consistent checks across environments</strong>, as at Aflac, so a defect found in one can be checked in all.</li>
               </ul>
             </div>
           </div>
@@ -387,7 +389,7 @@ def evaluate(spark, df, rules, table, run_date):
             <h2>Custom Airflow operators for EMR and EKS</h2>
             <span class="fw-used">Scotts-Miracle Gro</span>
           </div>
-          <p>Spark ETL at Scotts-Miracle Gro ran on two kinds of compute: EMR clusters and Spark on EKS. I wrote custom Airflow operators so that DAG authors use one operator for both. The operator submits the job, waits for it, publishes the job id to XCom and cancels the job if the task is killed. The jobs themselves included Spark-Scala ingestion into Apache Iceberg tables queried through Athena.</p>
+          <p>At Scotts-Miracle Gro I developed custom Airflow operators to orchestrate ETL pipelines across EMR and EKS. The jobs included Spark-Scala ingestion into Apache Iceberg tables. The design below gives DAG authors one operator for both: it submits the job, waits for it, publishes the job id to XCom and cancels the job if the task is killed.</p>
 
           <div class="flow-strip" aria-label="Operator lifecycle">
             <span class="ingest">render templates</span><b>→</b>
@@ -399,7 +401,7 @@ def evaluate(spark, df, rules, table, run_date):
           </div>
 
           <div class="code-block">
-            <div class="code-block-header"><span>operators/spark_job.py · simplified</span></div>
+            <div class="code-block-header"><span>operators/spark_job.py · illustrative</span></div>
             <pre><code>import time
 
 from airflow.exceptions import AirflowException
@@ -467,7 +469,7 @@ class EmrStepRunner:
 
 BACKENDS = {"emr": EmrStepRunner, "eks": SparkOnEksRunner}   # EKS runner: same four methods</code></pre>
           </div>
-          <p>The EKS runner implements the same four methods against the Kubernetes API: it creates a <code>SparkApplication</code> custom resource, reads its status, and deletes it to cancel. It also lowercases the job name and replaces dots and underscores, because Kubernetes resource names allow only lowercase letters, digits and hyphens.</p>
+          <p>An EKS runner can implement the same four methods against the Kubernetes API, for example with a <code>SparkApplication</code> custom resource if the Spark operator is installed. Kubernetes resource names allow only lowercase letters, digits and hyphens, so the job name needs converting.</p>
 
           <div class="fw-cols">
             <div>
@@ -480,11 +482,11 @@ BACKENDS = {"emr": EmrStepRunner, "eks": SparkOnEksRunner}   # EKS runner: same 
               </ul>
             </div>
             <div>
-              <h4>What it made possible</h4>
+              <h4>What it gives you</h4>
               <ul>
                 <li><strong>ETL across EMR and EKS from one set of DAGs</strong>, with the compute choice made per job.</li>
                 <li><strong>No orphaned jobs.</strong> Clearing or killing a task cancels the Spark job it started.</li>
-                <li><strong>Room for query tuning.</strong> On the same platform I improved Athena query performance by 30% through partition pruning and predicate pushdown on the Iceberg tables.</li>
+                <li><strong>Related result.</strong> On the same project I improved Athena query runtime by 30% through partition pruning and predicate pushdown.</li>
               </ul>
             </div>
           </div>
@@ -496,7 +498,7 @@ BACKENDS = {"emr": EmrStepRunner, "eks": SparkOnEksRunner}   # EKS runner: same 
             <h2>Iceberg table health monitoring</h2>
             <span class="fw-used">Scotts-Miracle Gro</span>
           </div>
-          <p>Iceberg tables degrade quietly. Frequent small writes leave many small files, partitions drift out of balance, and snapshots pile up until someone expires them. Query times get worse long before anything fails. I built monitoring that reads each table's own metadata tables (file count, partition distribution, compaction health) and starts compaction where thresholds are crossed.</p>
+          <p>Iceberg tables degrade quietly. Frequent small writes leave many small files, partitions drift out of balance, and snapshots pile up until someone expires them. At Scotts-Miracle Gro I monitored Iceberg table metrics including file count, partition distribution and compaction health. The queries below show how to read them from Iceberg's own metadata tables.</p>
 
           <div class="code-block">
             <div class="code-block-header"><span>health_checks.sql · Spark SQL against Iceberg metadata tables</span></div>
@@ -524,9 +526,9 @@ SELECT count(*) AS snapshots, min(committed_at) AS oldest_snapshot
 FROM   glue_catalog.silver.shipments.snapshots;</code></pre>
           </div>
 
-          <p>When a table crosses a threshold, the monitor compacts only the partitions that need it and expires old snapshots:</p>
+          <p>When a table crosses a threshold, compact only the partitions that need it and expire old snapshots:</p>
           <div class="code-block">
-            <div class="code-block-header"><span>compaction triggered by the monitor</span></div>
+            <div class="code-block-header"><span>maintenance calls · illustrative</span></div>
             <pre><code>CALL glue_catalog.system.rewrite_data_files(
   table   =&gt; 'silver.shipments',
   strategy =&gt; 'binpack',
@@ -545,15 +547,15 @@ CALL glue_catalog.system.expire_snapshots(
               <h4>Design choices</h4>
               <ul>
                 <li><strong>Use the table's own metadata.</strong> The <code>files</code>, <code>partitions</code> and <code>snapshots</code> metadata tables answer health questions without scanning data or listing S3.</li>
-                <li><strong>Metrics over time, not one-off checks.</strong> Each run stores the numbers per table, so a slow drift is visible before it becomes a slow query.</li>
+                <li><strong>Metrics over time, not one-off checks.</strong> Store the numbers for each run, so a slow drift is visible before it becomes a slow query.</li>
                 <li><strong>Targeted compaction.</strong> The <code>where</code> filter limits rewrites to partitions that crossed the threshold, so compaction cost tracks the problem size, not the table size.</li>
               </ul>
             </div>
             <div>
-              <h4>What it made possible</h4>
+              <h4>What it gives you</h4>
               <ul>
                 <li><strong>Table health as a routine signal</strong> rather than something found during an incident.</li>
-                <li><strong>Steady read performance.</strong> Fewer, larger files keep scans efficient, which protects the 30% Athena query improvement gained from partition pruning and predicate pushdown.</li>
+                <li><strong>Steady read performance.</strong> Fewer, larger files keep scans efficient, which helps query engines such as Athena.</li>
                 <li><strong>Maintenance spend where it matters.</strong> Healthy tables are left alone.</li>
               </ul>
             </div>
@@ -563,10 +565,10 @@ CALL glue_catalog.system.expire_snapshots(
         <!-- 6. AI-assisted migration -->
         <section class="fw" id="ai-migration">
           <div class="fw-head">
-            <h2>AI-assisted migration toolkit</h2>
+            <h2>AI-assisted migration</h2>
             <span class="fw-used">Kotak Mutual Fund · SBI Funds Management</span>
           </div>
-          <p>Migrating on-prem analytics workloads to the cloud is mostly translation: SQL dialects, job definitions, scheduling. LLMs are good at producing a first draft of that translation. They are not reliable enough to ship without checks. This toolkit treats every LLM output as a draft and only accepts it once the translated job produces the same data as the legacy job.</p>
+          <p>Migrating on-prem analytics workloads is mostly translation: SQL dialects, job definitions, scheduling. I used AI-assisted tooling for this at Kotak Mutual Fund and SBI Funds. LLMs are good at a first draft, but not reliable enough to ship without checks. The process I recommend treats every output as a draft, and accepts it only once the new job produces the same data as the old one.</p>
 
           <figure class="diagram">
             <div class="diagram-scroll">
@@ -605,7 +607,7 @@ CALL glue_catalog.system.expire_snapshots(
 <!--/DG:fw-mig-->
             </div>
             <figcaption>
-              <span><b>Figure 3.</b> Translation is cheap. Verification is the product. Anything that fails goes back to step 2.</span>
+              <span><b>Figure 3. Reference design.</b> Translation is cheap. Verification is the product. Anything that fails goes back to step 2.</span>
               <span class="dg-legend">
                 <span style="--c: var(--dg-ingest)"><i></i>Translate</span>
                 <span style="--c: var(--dg-silver)"><i></i>Automated checks</span>
@@ -635,11 +637,11 @@ CALL glue_catalog.system.expire_snapshots(
               </ul>
             </div>
             <div>
-              <h4>What it made possible</h4>
+              <h4>What it gives you</h4>
               <ul>
-                <li><strong>55% reduction in deployment time</strong> for on-prem analytics workloads migrated to the cloud at Kotak Mutual Fund.</li>
-                <li><strong>90% runtime reduction</strong> for workloads migrated at SBI Funds, with Airflow orchestration and custom Python frameworks.</li>
-                <li><strong>Sign-off on evidence.</strong> Each migrated job is accepted with a diff report against legacy output, not on a reviewer's reading of the code alone.</li>
+                <li><strong>At Kotak Mutual Fund:</strong> a 55% reduction in deployment time for workloads moved to the cloud, using AI-assisted conversion and validation.</li>
+                <li><strong>At SBI Funds:</strong> a 90% reduction in pipeline runtime for migrated workloads, with Airflow orchestration and custom Python frameworks.</li>
+                <li><strong>Sign-off on evidence.</strong> A job is accepted with a diff report against legacy output, not on a reviewer's reading of the code alone.</li>
               </ul>
             </div>
           </div>
@@ -651,7 +653,7 @@ CALL glue_catalog.system.expire_snapshots(
             <h2>Typed XML &amp; JSON ingestion with Scalaxb</h2>
             <span class="fw-used">Definity Financial</span>
           </div>
-          <p>Deeply nested XML is slow and fragile to parse with generic, schema-inferring readers. At Definity Financial I built an ingestion framework that generates Scala case classes from the XSD with Scalaxb, parses each document into those types, and writes a typed Dataset to BigQuery. It cut ingestion runtime by 80%.</p>
+          <p>Deeply nested XML is slow and fragile to parse with generic, schema-inferring readers. At Definity Financial I developed an ingestion framework that parses XML and JSON into BigQuery using the Scalaxb library, and cut ingestion runtime by 80%. Scalaxb generates Scala case classes from an XSD, so each document becomes a typed object.</p>
 
           <div class="flow-strip" aria-label="Typed ingestion flow">
             <span class="source">XSD</span><b>→</b>
@@ -704,9 +706,9 @@ object PolicyIngest {
               </ul>
             </div>
             <div>
-              <h4>What it made possible</h4>
+              <h4>What it gives you</h4>
               <ul>
-                <li><strong>80% lower ingestion runtime</strong> for XML and JSON feeds into BigQuery.</li>
+                <li><strong>At Definity:</strong> 80% lower ingestion runtime for XML and JSON into BigQuery.</li>
                 <li><strong>Schema changes caught at build time</strong> rather than discovered by report users.</li>
               </ul>
             </div>

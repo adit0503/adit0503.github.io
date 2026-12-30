@@ -163,10 +163,10 @@
               <thead><tr><th>Layer</th><th>SBI Funds (on-prem)</th><th>Kotak MF (AWS)</th><th>Definity (GCP)</th><th>4G-Capital (Databricks)</th></tr></thead>
               <tbody>
                 <tr><td>Ingest</td><td>NiFi + Spark JDBC</td><td>Oracle GoldenGate CDC</td><td>Spark-Scala, Scalaxb</td><td>PySpark batch + incremental</td></tr>
-                <tr><td>Storage / format</td><td>HDFS, Hive tables</td><td>S3, Iceberg + Hudi</td><td>GCS, BigQuery</td><td>Delta Lake</td></tr>
+                <tr><td>Storage / format</td><td>Cloudera on-premise</td><td>S3, Iceberg + Hudi</td><td>BigQuery</td><td>Delta Lake</td></tr>
                 <tr><td>Transform</td><td>dbt (Spark, Impala)</td><td>PySpark on EMR / Glue</td><td>Databricks, BigQuery SQL</td><td>Databricks notebooks + jobs</td></tr>
-                <tr><td>Orchestration</td><td>Airflow</td><td>Registry-generated jobs</td><td>Cloud Composer</td><td>Databricks Workflows</td></tr>
-                <tr><td>Governance</td><td>Apache Atlas</td><td>Lake Formation</td><td>BigQuery IAM</td><td>Unity Catalog</td></tr>
+                <tr><td>Orchestration</td><td>Airflow</td><td>Not covered here</td><td>Cloud Composer</td><td>Databricks Workflows</td></tr>
+                <tr><td>Governance</td><td>Apache Atlas</td><td>Lake Formation</td><td>Not covered here</td><td>Unity Catalog</td></tr>
               </tbody>
             </table>
           </div>
@@ -185,43 +185,43 @@
               <span class="p-num">01</span>
               <h3>Keep the raw change immutable. Derive everything else.</h3>
               <p>If bronze is an append-only record of what the source said, every downstream table can be rebuilt. Without that, recovery depends on luck and snapshot retention.</p>
-              <span class="p-where">Applied: Kotak CDC lakehouse</span>
+              <span class="p-where">Related work: Kotak CDC lakehouse</span>
             </div>
             <div class="principle animate-in" style="--delay: 0.05s">
               <span class="p-num">02</span>
               <h3>Reconcile before you model.</h3>
               <p>A beautiful star schema on top of unreconciled data is a liability. Counts, checksums and row-level diffs gate promotion from bronze to silver.</p>
-              <span class="p-where">Applied: SBI Funds lakehouse</span>
+              <span class="p-where">Related work: SBI Funds lakehouse</span>
             </div>
             <div class="principle animate-in" style="--delay: 0.1s">
               <span class="p-num">03</span>
               <h3>Onboarding a table is a config change, not a project.</h3>
               <p>Pipelines that share a lifecycle should share code. A registry of keys, formats, SLAs and PII columns generates the merge logic, DAGs, checks and access tags.</p>
-              <span class="p-where">Applied: Kotak, SBI ingestion frameworks</span>
+              <span class="p-where">Related work: Kotak, SBI ingestion frameworks</span>
             </div>
             <div class="principle animate-in" style="--delay: 0.15s">
               <span class="p-num">04</span>
               <h3>Governance is metadata, not a review at the end.</h3>
               <p>Classify PII when data lands, propagate tags through lineage, and grant access by tag. New tables are protected before anyone queries them.</p>
-              <span class="p-where">Applied: Atlas at SBI, Lake Formation at Kotak</span>
+              <span class="p-where">Related work: Atlas at SBI, Lake Formation at Kotak</span>
             </div>
             <div class="principle animate-in" style="--delay: 0.2s">
               <span class="p-num">05</span>
               <h3>Pick formats per workload, and write down why.</h3>
               <p>Hudi, Iceberg and Delta each win somewhere. The decision should be explicit, recorded, and revisited when the ecosystem moves.</p>
-              <span class="p-where">Applied: Hudi + Iceberg at Kotak</span>
+              <span class="p-where">Related work: Hudi + Iceberg at Kotak</span>
             </div>
             <div class="principle animate-in" style="--delay: 0.25s">
               <span class="p-num">06</span>
               <h3>Optimise the bill, not just the runtime.</h3>
               <p>Small files, a single shuffle setting for every table, and full rewrites cost more than slow code. Measure per table, fix the pattern, then right-size compute.</p>
-              <span class="p-where">Applied: −33% compute at Kotak</span>
+              <span class="p-where">Related work: −33% compute at Kotak</span>
             </div>
             <div class="principle animate-in" style="--delay: 0.3s">
               <span class="p-num">07</span>
               <h3>Migrations are proven by data diffs, not code reviews.</h3>
               <p>Translated code, whether written by a person or an LLM, is done when its output matches the legacy system on real data, not when it compiles.</p>
-              <span class="p-where">Applied: Definity, Kotak, SBI migrations</span>
+              <span class="p-where">Related work: Definity, Kotak, SBI migrations</span>
             </div>
           </div>
         </div>
@@ -241,8 +241,8 @@
           <div class="cs-grid">
             <a class="cs-card animate-in" href="case-studies/kotak-cdc-lakehouse.html">
               <span class="cs-card-kicker">Kotak Mutual Fund · CDC · AWS</span>
-              <h3>An idempotent CDC lakehouse that ingests 8TB+ a day from Oracle</h3>
-              <p>GoldenGate log-based capture, an immutable change log, SCN-ordered merges into Iceberg and Hudi, and governance by tag.</p>
+              <h3>A CDC lakehouse that ingests 8TB+ a day from Oracle</h3>
+              <p>GoldenGate change capture, Spark pipelines into Iceberg and Hudi, and access control with Lake Formation.</p>
               <div class="flow-strip"><span class="source">Oracle</span><b>→</b><span class="ingest">GoldenGate</span><b>→</b><span class="bronze">S3 bronze</span><b>→</b><span class="ingest">Spark</span><b>→</b><span class="silver">Iceberg / Hudi</span><b>→</b><span class="serve">Athena</span></div>
               <div class="cs-card-metrics"><span><b>8TB+</b> / day</span><span><b>−33%</b> compute</span><span><b>−55%</b> deploy time</span></div>
               <span class="cs-card-cta">Read the case study →</span>
@@ -250,7 +250,7 @@
             <a class="cs-card animate-in" style="--delay: 0.05s" href="case-studies/sbi-lakehouse.html">
               <span class="cs-card-kicker">SBI Funds · Greenfield · On-prem</span>
               <h3>A greenfield lakehouse for India's largest mutual fund</h3>
-              <p>NiFi and Spark ingestion from three RDBMS families, a reconciliation gate, dbt dimensional models for Customer and Distributor 360, and Atlas lineage.</p>
+              <p>NiFi and Spark ingestion from three RDBMS families, reconciliation against the sources, dbt dimensional models for Customer and Distributor 360, and Atlas lineage.</p>
               <div class="flow-strip"><span class="source">Oracle · MSSQL · MariaDB</span><b>→</b><span class="ingest">NiFi + Spark</span><b>→</b><span class="bronze">HDFS</span><b>→</b><span class="gold">dbt marts</span><b>→</b><span class="serve">Impala</span></div>
               <div class="cs-card-metrics"><span><b>40TB</b> onboarded</span><span><b>99%</b> recon accuracy</span><span><b>−90%</b> runtime</span></div>
               <span class="cs-card-cta">Read the case study →</span>
@@ -258,9 +258,9 @@
             <a class="cs-card animate-in" style="--delay: 0.1s" href="case-studies/definity-migration.html">
               <span class="cs-card-kicker">Definity Financial · Migration · GCP</span>
               <h3>Moving an insurer's Spark estate from Cloudera to GCP</h3>
-              <p>Spark-Scala ported to Databricks on GCP, typed XML ingestion with Scalaxb, Impala SQL translated to BigQuery, and IBM MQ consumers left untouched.</p>
+              <p>Spark-Scala ported to Databricks on GCP, typed XML ingestion with Scalaxb, Impala SQL translated to BigQuery, and a Java module for IBM MQ.</p>
               <div class="flow-strip"><span class="source">XML · JSON</span><b>→</b><span class="ingest">Databricks</span><b>→</b><span class="silver">BigQuery</span><b>→</b><span class="serve">IBM MQ</span></div>
-              <div class="cs-card-metrics"><span><b>−80%</b> ingestion runtime</span><span><b>60%</b> faster SQL</span></div>
+              <div class="cs-card-metrics"><span><b>−80%</b> ingestion runtime</span><span><b>60%</b> SQL optimization</span></div>
               <span class="cs-card-cta">Read the case study →</span>
             </a>
             <a class="cs-card animate-in" style="--delay: 0.15s" href="case-studies/realtime-propensity.html">
@@ -281,7 +281,7 @@
           <div class="section-header animate-in">
             <span class="section-tag">Decision records</span>
             <h2>Decisions I'd defend in a design review</h2>
-            <p style="color: var(--text-secondary); margin-top: 12px; max-width: 760px; line-height: 1.75;">Short architecture decision records (ADRs): what we chose, what we didn't, and what it cost. "Revisit" means I'd decide differently with today's tooling.</p>
+            <p style="color: var(--text-secondary); margin-top: 12px; max-width: 760px; line-height: 1.75;">Short decision records: what I'd choose, what I'd reject, and what it costs. They draw on the projects above but aren't those projects' own records. "Revisit" means today's tooling changes the answer.</p>
           </div>
           <div class="adr-list animate-in">
             <details class="adr">
@@ -366,7 +366,7 @@
           <div class="section-header animate-in">
             <span class="section-tag">Frameworks</span>
             <h2>Reusable frameworks I've built</h2>
-            <p style="color: var(--text-secondary); margin-top: 12px; max-width: 760px; line-height: 1.75;">A lead engineer's leverage comes from what the team stops having to write. These frameworks carried most of the pipelines on the projects above.</p>
+            <p style="color: var(--text-secondary); margin-top: 12px; max-width: 760px; line-height: 1.75;">A lead engineer's leverage comes from what the team stops having to write. These draw on the tooling I built across the projects above.</p>
           </div>
           <div class="knowledge-grid">
             <a class="knowledge-card animate-in" href="frameworks.html#ingestion"><span class="knowledge-type">Kotak · SBI</span><h3>Metadata-driven ingestion</h3><p>A registry of tables generates extract, merge, DAG, reconciliation and access-tag code. Plug-in extractors and writers.</p></a>
@@ -374,7 +374,7 @@
             <a class="knowledge-card animate-in" style="--delay: 0.1s" href="frameworks.html#validation"><span class="knowledge-type">Scotts · Definity · Aflac</span><h3>Validation &amp; testing</h3><p>Business rules as config with warn/fail severity, a PySpark evaluator, and daily validation reports.</p></a>
             <a class="knowledge-card animate-in" style="--delay: 0.15s" href="frameworks.html#airflow-operators"><span class="knowledge-type">Scotts-Miracle Gro</span><h3>Airflow operators for EMR &amp; EKS</h3><p>One operator interface for two compute backends, with idempotent submits, standard logging and clean cancellation.</p></a>
             <a class="knowledge-card animate-in" style="--delay: 0.2s" href="frameworks.html#iceberg-health"><span class="knowledge-type">Scotts-Miracle Gro</span><h3>Iceberg table health</h3><p>File counts, file sizes and partition skew from Iceberg metadata tables, with thresholds that trigger compaction.</p></a>
-            <a class="knowledge-card animate-in" style="--delay: 0.25s" href="frameworks.html#ai-migration"><span class="knowledge-type">Kotak · SBI</span><h3>AI-assisted migration toolkit</h3><p>LLM-drafted translations that only ship after static checks and data diffs against the legacy system.</p></a>
+            <a class="knowledge-card animate-in" style="--delay: 0.25s" href="frameworks.html#ai-migration"><span class="knowledge-type">Kotak · SBI</span><h3>AI-assisted migration</h3><p>LLM-drafted translations, accepted only after static checks and data diffs against the legacy system.</p></a>
           </div>
         </div>
       </section>
@@ -400,7 +400,7 @@
             <div class="principle animate-in" style="--delay: 0.1s">
               <span class="p-num">Ownership</span>
               <h3>Clear owners, shared on-call knowledge</h3>
-              <p>On the SBI platform I led a team of four. Each engineer owned a slice of the platform end to end, with runbooks so anyone could support any part of it.</p>
+              <p>I led a team of four on the SBI platform. I like each engineer to own a slice of the platform, with runbooks so anyone can support any part of it.</p>
             </div>
             <div class="principle animate-in" style="--delay: 0.15s">
               <span class="p-num">Stakeholders</span>

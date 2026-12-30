@@ -16,7 +16,7 @@ def arch():
                 'types; CSV and RDBMS sources on AWS are read by a Spark-Scala loader. Both write raw BigQuery tables. '
                 'A Spark-SQL validation module checks business rules before data is promoted to partitioned, '
                 'clustered curated tables. Translated BigQuery SQL builds an outbound table that a Java publisher '
-                'reads and sends to the same IBM MQ queues, so downstream consumers are unchanged. Cloud Composer '
+                'reads and sends to IBM MQ for downstream consumers. Cloud Composer '
                 'schedules every step.')
     c1, c2, c3, c4, c5, c6 = COLS
 
@@ -48,8 +48,8 @@ def arch():
     d.node('sql', c5, r2, W, 'gold', 'BigQuery SQL', 'Transforms', ['translated from', 'Impala SQL'])
     d.node('out', c5, r3, W, 'gold', 'BigQuery', 'Outbound table', ['rows to publish', 'per run'])
     d.node('pub', c6, r3, W, 'serve', 'Java', 'MQ publisher', ['reads BQ table', 'JMS client'])
-    d.node('mq', c6, r2, W, 'serve', 'Messaging', 'IBM MQ', ['same queues', 'same message format'])
-    d.node('down', c6, r1, W, 'serve', 'Consume', 'Downstream', ['consumers', 'unchanged'])
+    d.node('mq', c6, r2, W, 'serve', 'Messaging', 'IBM MQ', ['messages from', 'the Java module'])
+    d.node('down', c6, r1, W, 'serve', 'Consume', 'Downstream', ['message', 'consumers'])
     d.node('comp', c3, 598, c6 + W - c3, 'ops', 'Orchestration', 'Cloud Composer',
            ['Airflow DAGs: ingest → validate → transform → publish, with dependencies and retries'])
 
@@ -84,7 +84,7 @@ def arch():
     d.arrow([bi.b, (bi.cx, mid), (gx56, mid), (gx56, d['sql'].cy), d['sql'].r], cls='soft',
             label='translated', label_at=(bi.cx, mid))
     bd = d['b_down']
-    d.arrow([bd.b, d['down'].t], cls='soft', label='same contract', label_at=(bd.cx + 20, mid + 14))
+    d.arrow([bd.b, d['down'].t], cls='soft', label='messages', label_at=(bd.cx + 20, mid + 14))
 
     for n, k in enumerate(['gcs', 'ing', 'load', 'raw', 'val', 'cur', 'sql', 'pub', 'comp'], start=1):
         b = d[k]

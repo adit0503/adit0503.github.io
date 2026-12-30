@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Case Study: Cloudera to GCP Migration for an Insurer — Aditya Shashank Chavan</title>
-    <meta name="description" content="How Spark-Scala jobs moved from Cloudera on-prem to Databricks on GCP and Impala SQL to BigQuery for Definity Financial, with typed XML ingestion via Scalaxb (−80% runtime), faster SQL, and no changes for IBM MQ consumers." />
+    <meta name="description" content="How Spark-Scala jobs moved from Cloudera on-prem to Databricks on GCP and Impala SQL to BigQuery for Definity Financial, with typed XML ingestion via Scalaxb (−80% runtime), SQL optimized by 60%, and IBM MQ integration." />
     <link rel="canonical" href="https://adit0503.github.io/pages/case-studies/definity-migration.html" />
     <meta property="og:title" content="Cloudera to GCP Migration for an Insurer — Case Study" />
-    <meta property="og:description" content="Spark-Scala to Databricks on GCP, Impala to BigQuery, Scalaxb typed XML ingestion, and an unchanged IBM MQ contract. Decisions, translation gotchas and how each wave was proven." />
+    <meta property="og:description" content="Spark-Scala to Databricks on GCP, Impala to BigQuery, Scalaxb typed XML ingestion, and IBM MQ integration. Design choices, translation gotchas and how to prove a migration." />
     <meta property="og:type" content="article" />
     <meta property="og:url" content="https://adit0503.github.io/pages/case-studies/definity-migration.html" />
     <meta property="og:image" content="https://adit0503.github.io/img/og-card.png" />
@@ -59,14 +59,14 @@
             <span class="tag">Cloud Migration</span>
             <span class="tag">GCP</span>
           </div>
-          <h1 class="animate-in">Moving an insurer's Spark estate from Cloudera to GCP without breaking downstream systems</h1>
-          <p class="cs-lede animate-in" style="--delay: 0.1s">Definity Financial, a Canadian property and casualty insurer, was moving its data workloads off on-prem Cloudera. I ported Spark-Scala jobs to Databricks on GCP, built the ingestion framework that parses XML and JSON feeds into BigQuery with Scalaxb, translated Impala SQL to BigQuery, and brought in the Java module that keeps IBM MQ consumers on the same contract they had before.</p>
+          <h1 class="animate-in">Moving an insurer's Spark estate from Cloudera to GCP</h1>
+          <p class="cs-lede animate-in" style="--delay: 0.1s">Definity Financial, a Canadian property and casualty insurer, moved Spark-Scala workloads from on-prem Cloudera to Databricks on GCP. I worked on migrating those jobs, built an ingestion framework that parses XML and JSON into BigQuery with Scalaxb, translated Impala SQL to BigQuery, and incorporated a Java module that sends messages to IBM MQ.</p>
 
           <dl class="cs-facts animate-in" style="--delay: 0.15s">
             <div><dt>Client</dt><dd>Definity Financial Corporation</dd></div>
-            <div><dt>My role</dt><dd>Senior Data Engineer: ingestion framework, SQL translation, MQ publisher</dd></div>
+            <div><dt>My role</dt><dd>Senior Data Engineer: ingestion framework, SQL translation, MQ integration</dd></div>
             <div><dt>Employer</dt><dd>Quantiphi Analytics</dd></div>
-            <div><dt>Period</dt><dd>2021 – 2024</dd></div>
+            <div><dt>Period</dt><dd>Within Jul 2021 – Oct 2024</dd></div>
             <div><dt>Platforms</dt><dd>Cloudera on-prem → Databricks on GCP, BigQuery</dd></div>
           </dl>
 
@@ -74,24 +74,26 @@
             <div class="cs-metric">
               <span class="cs-metric-value">−80%</span>
               <span class="cs-metric-label">ingestion runtime</span>
-              <span class="cs-metric-how">XML / JSON feeds into BigQuery, previous path vs. the Scalaxb framework</span>
+              <span class="cs-metric-how">XML and JSON ingestion into BigQuery with the Scalaxb framework</span>
             </div>
             <div class="cs-metric">
               <span class="cs-metric-value">−60%</span>
-              <span class="cs-metric-label">SQL runtime</span>
-              <span class="cs-metric-how">Translated BigQuery jobs vs. the original Impala jobs on-prem</span>
+              <span class="cs-metric-label">SQL optimization</span>
+              <span class="cs-metric-how">Queries optimized against the original on-prem jobs</span>
             </div>
             <div class="cs-metric">
-              <span class="cs-metric-value">0</span>
-              <span class="cs-metric-label">changes for MQ consumers</span>
-              <span class="cs-metric-how">Same queues and message format after cutover</span>
+              <span class="cs-metric-value">IBM MQ</span>
+              <span class="cs-metric-label">messaging integrated</span>
+              <span class="cs-metric-how">A Java module sends messages built from a BigQuery table</span>
             </div>
             <div class="cs-metric">
               <span class="cs-metric-value">4</span>
               <span class="cs-metric-label">source types into BigQuery</span>
-              <span class="cs-metric-how">XML, JSON, CSV and RDBMS, all through Spark-Scala frameworks</span>
+              <span class="cs-metric-how">XML, JSON, CSV and RDBMS</span>
             </div>
           </div>
+
+          <div class="applied" style="margin: 24px 0 0;"><span class="applied-k">How to read this</span><p>The tools and headline results come from the project. The design detail, diagrams and code are a reference design: how I approach this kind of system, not an exact record of what was deployed.</p></div>
 
           <nav class="cs-toc" aria-label="On this page">
             <a href="#context">Context</a>
@@ -111,14 +113,14 @@
 
         <section class="cs-section" id="context">
           <h2><span class="num">01</span>Context &amp; problem</h2>
-          <p>Definity ran its batch data platform on Cloudera servers on-prem. Spark-Scala jobs on YARN loaded upstream feeds into Hive tables on HDFS, Impala SQL built the reporting logic, and results went out to downstream systems over IBM MQ. The decision to move to Google Cloud had been made. The work was to get there without a long freeze and without surprising anyone downstream.</p>
-          <p>Three things made it harder than a lift-and-shift:</p>
+          <p>The starting point was Spark-Scala jobs and Impala SQL on on-prem Cloudera. The target was Databricks and BigQuery on Google Cloud, with Cloud Composer for orchestration and IBM MQ for messaging.</p>
+          <p>Three things make a migration like this harder than a lift-and-shift:</p>
           <ul class="cs-list">
-            <li><strong>Two target engines.</strong> Spark code moved to Databricks on GCP, but the SQL layer moved to BigQuery. Impala and BigQuery disagree on functions, types and write semantics, so the SQL had to be translated, not copied.</li>
-            <li><strong>Nested, versioned XML.</strong> The largest feeds were deeply nested XML documents with their own XSDs. Ingesting them was slow and broke whenever a feed version changed.</li>
-            <li><strong>Consumers we didn't own.</strong> Downstream systems read messages from IBM MQ. Any change to queues or message format would have pulled other teams into the migration.</li>
+            <li><strong>Two target engines.</strong> Spark code moves to Databricks, but the SQL layer moves to BigQuery. Impala and BigQuery disagree on functions, types and write semantics, so the SQL has to be translated, not copied.</li>
+            <li><strong>Nested XML.</strong> Deeply nested XML is slow to ingest with generic readers, and fragile when a feed version changes.</li>
+            <li><strong>Downstream consumers.</strong> Systems that read from a message queue have their own release cycles. Changing queues or formats pulls other teams into the migration.</li>
           </ul>
-          <p>Along the way the platform also had to take in CSV files and RDBMS tables hosted on AWS, so those sources needed a path into BigQuery as well.</p>
+          <p>CSV files and RDBMS data on AWS also needed a path into BigQuery, so I designed a Spark-Scala framework for those sources.</p>
         </section>
 
         <section class="cs-section" id="requirements">
@@ -131,14 +133,14 @@
                 <li>Parse nested XML and JSON feeds into typed BigQuery tables</li>
                 <li>Bring CSV and RDBMS data hosted on AWS into BigQuery</li>
                 <li>Check business rules before data reaches curated tables</li>
-                <li>Publish to IBM MQ with the existing queues and message format</li>
+                <li>Publish messages to IBM MQ</li>
               </ul>
             </div>
             <div class="req-card">
               <h4>Non-functional</h4>
               <ul>
                 <li>Migrate in waves, with Cloudera and GCP running side by side</li>
-                <li>No slower than on-prem for any migrated job</li>
+                <li>Performance at least as good as on-prem</li>
                 <li>Survive XSD version changes without silent data loss</li>
                 <li>One scheduler for dependencies, retries and alerting</li>
                 <li>Re-runnable loads: any day can be reprocessed from landed files</li>
@@ -149,14 +151,14 @@
 
         <section class="cs-section" id="architecture">
           <h2><span class="num">03</span>Architecture</h2>
-          <p>The shape of the pipeline stayed the same: land, ingest, store, transform, publish. What changed was the engine at each step. Keeping the stages one-to-one made each wave easy to compare against the job it replaced.</p>
+          <p>The shape of the pipeline stays the same: land, ingest, store, transform, publish. What changes is the engine at each step. Keeping the stages one-to-one makes each migrated job easy to compare with the one it replaces.</p>
 
           <figure class="diagram wide">
             <div class="diagram-scroll">
 <!--DG:definity-arch-->
 <svg viewBox="0 0 1100 712" role="img" aria-labelledby="definity-arch-title definity-arch-desc" xmlns="http://www.w3.org/2000/svg">
 <title id="definity-arch-title">Before and after: Cloudera on-prem to GCP</title>
-<desc id="definity-arch-desc">Before: upstream feeds land on HDFS, Spark-Scala jobs on YARN write Hive tables, Impala SQL builds reporting logic, and downstream systems receive messages over IBM MQ. After: XML and JSON feeds land in a GCS bucket and are parsed by a Spark-Scala ingestion job on Databricks using Scalaxb-generated types; CSV and RDBMS sources on AWS are read by a Spark-Scala loader. Both write raw BigQuery tables. A Spark-SQL validation module checks business rules before data is promoted to partitioned, clustered curated tables. Translated BigQuery SQL builds an outbound table that a Java publisher reads and sends to the same IBM MQ queues, so downstream consumers are unchanged. Cloud Composer schedules every step.</desc>
+<desc id="definity-arch-desc">Before: upstream feeds land on HDFS, Spark-Scala jobs on YARN write Hive tables, Impala SQL builds reporting logic, and downstream systems receive messages over IBM MQ. After: XML and JSON feeds land in a GCS bucket and are parsed by a Spark-Scala ingestion job on Databricks using Scalaxb-generated types; CSV and RDBMS sources on AWS are read by a Spark-Scala loader. Both write raw BigQuery tables. A Spark-SQL validation module checks business rules before data is promoted to partitioned, clustered curated tables. Translated BigQuery SQL builds an outbound table that a Java publisher reads and sends to IBM MQ for downstream consumers. Cloud Composer schedules every step.</desc>
 <defs><marker id="definity-arch-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead"/></marker><marker id="definity-arch-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead soft"/></marker><marker id="definity-arch-gov" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead gov"/></marker><marker id="definity-arch-ops" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead ops"/></marker><marker id="definity-arch-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="dg-arrowhead warn"/></marker></defs>
 <g class="dg-zone source"><rect x="16" y="40" width="1068" height="126" rx="14"/><text class="dg-k" x="30" y="62">Before · Cloudera on-prem</text></g>
 <g class="dg-zone ingest"><rect x="16" y="220" width="1068" height="476" rx="14"/><text class="dg-k" x="30" y="242">After · Google Cloud</text></g>
@@ -201,15 +203,15 @@
 <g class="dg-node gold"><rect x="742" y="370" width="150" height="90" rx="10"/><text class="dg-k" x="754" y="394">BigQuery SQL</text><text class="dg-t" x="754" y="414">Transforms</text><text class="dg-s" x="754" y="430">translated from</text><text class="dg-s" x="754" y="446">Impala SQL</text></g>
 <g class="dg-node gold"><rect x="742" y="484" width="150" height="90" rx="10"/><text class="dg-k" x="754" y="508">BigQuery</text><text class="dg-t" x="754" y="528">Outbound table</text><text class="dg-s" x="754" y="544">rows to publish</text><text class="dg-s" x="754" y="560">per run</text></g>
 <g class="dg-node serve"><rect x="920" y="484" width="150" height="90" rx="10"/><text class="dg-k" x="932" y="508">Java</text><text class="dg-t" x="932" y="528">MQ publisher</text><text class="dg-s" x="932" y="544">reads BQ table</text><text class="dg-s" x="932" y="560">JMS client</text></g>
-<g class="dg-node serve"><rect x="920" y="370" width="150" height="90" rx="10"/><text class="dg-k" x="932" y="394">Messaging</text><text class="dg-t" x="932" y="414">IBM MQ</text><text class="dg-s" x="932" y="430">same queues</text><text class="dg-s" x="932" y="446">same message format</text></g>
-<g class="dg-node serve"><rect x="920" y="256" width="150" height="90" rx="10"/><text class="dg-k" x="932" y="280">Consume</text><text class="dg-t" x="932" y="300">Downstream</text><text class="dg-s" x="932" y="316">consumers</text><text class="dg-s" x="932" y="332">unchanged</text></g>
+<g class="dg-node serve"><rect x="920" y="370" width="150" height="90" rx="10"/><text class="dg-k" x="932" y="394">Messaging</text><text class="dg-t" x="932" y="414">IBM MQ</text><text class="dg-s" x="932" y="430">messages from</text><text class="dg-s" x="932" y="446">the Java module</text></g>
+<g class="dg-node serve"><rect x="920" y="256" width="150" height="90" rx="10"/><text class="dg-k" x="932" y="280">Consume</text><text class="dg-t" x="932" y="300">Downstream</text><text class="dg-s" x="932" y="316">message</text><text class="dg-s" x="932" y="332">consumers</text></g>
 <g class="dg-node ops"><rect x="386" y="598" width="684" height="74" rx="10"/><text class="dg-k" x="398" y="622">Orchestration</text><text class="dg-t" x="398" y="642">Cloud Composer</text><text class="dg-s" x="398" y="658">Airflow DAGs: ingest → validate → transform → publish, with dependencies and retries</text></g>
 <rect class="dg-label-bg" x="241.8" y="390" width="82.4" height="16" rx="4"/><text class="dg-label" x="283" y="402" text-anchor="middle">direct read</text>
 <rect class="dg-label-bg" x="699.6" y="351" width="56.8" height="16" rx="4"/><text class="dg-label" x="728" y="363" text-anchor="middle">promote</text>
 <rect class="dg-label-bg" x="426.2" y="575" width="69.6" height="16" rx="4"/><text class="dg-label" x="461" y="587" text-anchor="middle">schedules</text>
 <rect class="dg-label-bg" x="435.8" y="182" width="50.4" height="16" rx="4"/><text class="dg-label" x="461" y="194" text-anchor="middle">ported</text>
 <rect class="dg-label-bg" x="779" y="182" width="76" height="16" rx="4"/><text class="dg-label" x="817" y="194" text-anchor="middle">translated</text>
-<rect class="dg-label-bg" x="967.4" y="196" width="95.2" height="16" rx="4"/><text class="dg-label" x="1015" y="208" text-anchor="middle">same contract</text>
+<rect class="dg-label-bg" x="983.4" y="196" width="63.2" height="16" rx="4"/><text class="dg-label" x="1015" y="208" text-anchor="middle">messages</text>
 <g class="dg-step"><circle cx="356" cy="258" r="11"/><text x="356" y="262" text-anchor="middle">1</text></g>
 <g class="dg-step"><circle cx="534" cy="258" r="11"/><text x="534" y="262" text-anchor="middle">2</text></g>
 <g class="dg-step"><circle cx="534" cy="372" r="11"/><text x="534" y="376" text-anchor="middle">3</text></g>
@@ -223,7 +225,7 @@
 <!--/DG:definity-arch-->
             </div>
             <figcaption>
-              <span><b>Figure 1.</b> Before (top) and after (bottom). Dashed links show what moved where. Numbers match the walkthrough below.</span>
+              <span><b>Figure 1. Reference design.</b> Before (top) and after (bottom). Dashed links show what moved where. Numbers match the walkthrough below.</span>
               <span class="dg-legend">
                 <span style="--c: var(--dg-ingest)"><i></i>Databricks jobs</span>
                 <span style="--c: var(--dg-bronze)"><i></i>Landing &amp; raw</span>
@@ -237,29 +239,29 @@
           </figure>
 
           <ol class="steps">
-            <li><strong>Landing.</strong> XML and JSON feed files land in a GCS bucket as received, organised by feed and date. Nothing is transformed here, so any day can be reprocessed.</li>
-            <li><strong>Typed XML / JSON ingestion.</strong> A Spark-Scala job on Databricks parses each XML document into case classes generated from the feed's XSD by Scalaxb, flattens them to rows, and writes to BigQuery in one pass. JSON feeds use Spark's JSON reader with an explicit schema, so neither path relies on inference.</li>
-            <li><strong>AWS sources.</strong> A second Spark-Scala framework reads CSV files and RDBMS tables on AWS directly (CSV readers and JDBC) and writes them to BigQuery the same way.</li>
-            <li><strong>Raw tables.</strong> One BigQuery table per feed, typed, partitioned by load date. This layer is what the validation module reads.</li>
-            <li><strong>Validation.</strong> A standalone Spark-SQL module runs the business rules for each table from config. Rows that pass are promoted, and failures are recorded with the rule that failed.</li>
+            <li><strong>Landing.</strong> Feed files land in cloud storage as received. Nothing is transformed here, so a load can be reprocessed.</li>
+            <li><strong>Typed XML / JSON ingestion.</strong> A Spark-Scala job parses XML into case classes that Scalaxb generates from the feed's XSD, flattens them to rows, and writes to BigQuery. JSON is best read with an explicit schema, so neither path relies on inference.</li>
+            <li><strong>AWS sources.</strong> A second Spark-Scala framework loads CSV and RDBMS data from AWS into BigQuery.</li>
+            <li><strong>Raw tables.</strong> One typed BigQuery table per feed, partitioned by load date.</li>
+            <li><strong>Validation.</strong> A standalone Spark SQL module validates data against business rules. Placing it between raw and curated lets it block bad data.</li>
             <li><strong>Curated tables.</strong> Partitioned and clustered on the columns the downstream SQL filters and joins on.</li>
-            <li><strong>Transforms.</strong> The Impala SQL, translated to BigQuery SQL, builds the reporting tables and an outbound table holding the rows to publish.</li>
-            <li><strong>Publish.</strong> A Java module reads the outbound table and sends one message per row to the existing IBM MQ queues.</li>
-            <li><strong>Orchestration.</strong> Cloud Composer DAGs run every step in order, with dependencies and retries. Cloudera jobs were switched off wave by wave as their Composer equivalents went live.</li>
+            <li><strong>Transforms.</strong> The Impala SQL, translated to BigQuery SQL, builds the reporting tables and the rows to publish.</li>
+            <li><strong>Publish.</strong> A Java module reads a BigQuery table and sends messages to IBM MQ.</li>
+            <li><strong>Orchestration.</strong> Cloud Composer runs the jobs in order, with dependencies and retries.</li>
           </ol>
         </section>
 
         <section class="cs-section" id="decisions">
-          <h2><span class="num">04</span>Key design decisions</h2>
-          <p>The choices below shaped the migration. Each one lists what I rejected and what it cost.</p>
+          <h2><span class="num">04</span>Key design choices</h2>
+          <p>These are the choices I'd make for a platform like this, with the alternatives and their costs. They show my reasoning, not a log of every project decision.</p>
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-01</span><h3>Generated Scala types from XSDs (Scalaxb) instead of spark-xml schema inference</h3></div>
             <dl class="decision-body">
-              <dt>Context</dt><dd>The XML feeds were deeply nested and versioned, each with an XSD. Inference has to scan the data before it can parse it, and it guesses types from whatever sample it sees.</dd>
+              <dt>Context</dt><dd>Deeply nested, versioned XML with an XSD per feed. Schema inference has to scan the data before it can parse it, and it guesses types from whatever sample it sees.</dd>
               <dt>Decision</dt><dd>Generate case classes from each XSD with Scalaxb, parse every document with <code>scalaxb.fromXML</code>, and map the typed objects to flat rows. One pass over the data, and a mismatch between feed and XSD fails loudly at parse time.</dd>
               <dt>Alternatives</dt><dd><code>spark-xml</code> with schema inference (an extra pass, and types drift between files: a field that is always numeric in one sample becomes a string in the next). <code>spark-xml</code> with a hand-written schema (no inference pass, but large nested <code>StructType</code>s to maintain by hand for every version).</dd>
-              <dt>Trade-off</dt><dd>Generated code to keep in sync with the XSDs. A new feed version means regenerating classes and redeploying. I accepted that because the XSD is the contract anyway.</dd>
+              <dt>Trade-off</dt><dd>Generated code to keep in sync with the XSDs. A new feed version means regenerating classes and redeploying. That is acceptable when the XSD is the contract anyway.</dd>
             </dl>
           </div>
 
@@ -276,8 +278,8 @@
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-03</span><h3>Validation as a standalone, config-driven module</h3></div>
             <dl class="decision-body">
-              <dt>Context</dt><dd>The same kinds of business rules applied across many tables. Checks written inside each job are hard to review as a set, and a migration copies them unevenly.</dd>
-              <dt>Decision</dt><dd>Pull the checks into one Spark-SQL module. Each rule is a SQL predicate in config with a severity (<code>warn</code> or <code>fail</code>). The module runs any table's rules, writes the results, and stops promotion when a <code>fail</code> rule is broken.</dd>
+              <dt>Context</dt><dd>The same kinds of business rules apply across many tables. Checks written inside each job are hard to review as a set, and a migration can copy them unevenly.</dd>
+              <dt>Decision</dt><dd>Keep the checks in one standalone Spark SQL module. One good format is a SQL predicate per rule with a severity (<code>warn</code> or <code>fail</code>), where a broken <code>fail</code> rule stops promotion.</dd>
               <dt>Alternatives</dt><dd>Assertions inside each job (fast to add, impossible to review as a set). A third-party data quality tool (another dependency to approve and run on the client's platform).</dd>
               <dt>Trade-off</dt><dd>Every rule has to be expressible in SQL. Cross-table checks work as joins, but they are longer and harder to review than one-line predicates.</dd>
             </dl>
@@ -304,10 +306,10 @@ rules:
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-04</span><h3>Keep the IBM MQ contract fixed with a Java publisher that reads BigQuery</h3></div>
             <dl class="decision-body">
-              <dt>Context</dt><dd>Downstream systems consumed messages from IBM MQ. They were owned by other teams with their own release cycles.</dd>
-              <dt>Decision</dt><dd>Keep queues and message format exactly as they were. A Java module reads the outbound BigQuery table, builds each message in the existing format, and sends it with the IBM MQ JMS client. Consumers see no difference between a message from Cloudera and one from GCP.</dd>
-              <dt>Alternatives</dt><dd>Move consumers to Pub/Sub (cleaner on GCP, but every consumer team would have had to change and test on our timeline). Publish from Spark (no mature IBM MQ sink, and a failed task can resend part of a batch).</dd>
-              <dt>Trade-off</dt><dd>One more component outside Spark to build, deploy and monitor. Java was the natural choice because IBM's MQ client libraries are Java-first.</dd>
+              <dt>Context</dt><dd>Downstream systems that consume messages from IBM MQ are often owned by other teams with their own release cycles.</dd>
+              <dt>Decision</dt><dd>Keep queues and message format stable through the migration. A Java module reads a BigQuery table, builds each message and sends it to IBM MQ, so consumers shouldn't have to change.</dd>
+              <dt>Alternatives</dt><dd>Move consumers to Pub/Sub (cleaner on GCP, but every consumer team has to change and test). Publish from Spark (a failed task can resend part of a batch).</dd>
+              <dt>Trade-off</dt><dd>One more component outside Spark to build, deploy and monitor. Java is a natural choice because IBM's MQ client libraries are Java-first.</dd>
             </dl>
           </div>
         </section>
@@ -354,19 +356,19 @@ def parse(spark: SparkSession, path: String): (Dataset[CoverageRow], Dataset[Rej
 //   .mode("append").save()</code></pre>
           </div>
 
-          <h3>Where the 80% came from</h3>
-          <p>Compared with the previous ingestion path for the same feeds, the runtime dropped by 80%. Most of it came from doing less work, not from bigger clusters:</p>
+          <h3>Why typed parsing is faster</h3>
+          <p>The Scalaxb framework reduced ingestion runtime by 80%. This approach saves time by doing less work, not by using bigger clusters:</p>
           <ul class="cs-list">
-            <li><strong>One pass instead of two.</strong> There is no schema-inference scan before parsing. Each file is read once.</li>
+            <li><strong>One pass instead of two.</strong> There is no schema-inference scan before parsing.</li>
             <li><strong>No string-typed middle layer.</strong> Values come out of the parser already typed, so there is no cast-and-clean step over wide string columns afterwards.</li>
             <li><strong>Flatten once, in code.</strong> Nested coverages map straight to rows in the same function, instead of repeated <code>explode</code> calls over nested struct columns.</li>
-            <li><strong>Bad files don't stop the load.</strong> A document that doesn't match the XSD becomes a reject row with the error. The rest of the batch still lands, and nobody has to re-run the whole day.</li>
+            <li><strong>Bad files don't have to stop the load.</strong> A document that doesn't match the XSD can become a reject row with its error, while the rest of the batch lands.</li>
           </ul>
         </section>
 
         <section class="cs-section" id="sql">
           <h2><span class="num">06</span>Impala → BigQuery: translation and the 60%</h2>
-          <p>Most Impala SQL runs on BigQuery after small edits. The risk is in the queries that run without errors but return different results. These were the differences I checked for in every translated job:</p>
+          <p>Much of Impala SQL runs on BigQuery after small edits. The risk is in queries that run without errors but return different results. These are the differences to check for:</p>
 
           <div class="results-table-wrap">
             <table class="results-table">
@@ -414,19 +416,19 @@ GROUP  BY 1, 2;
 COMMIT TRANSACTION;</code></pre>
           </div>
 
-          <h3>Where the 60% came from</h3>
-          <p>Translation gets the results right. The speed came from rewriting jobs to suit how BigQuery reads data:</p>
+          <h3>Making translated SQL fast</h3>
+          <p>Translation gets the results right. On this project I also optimized queries by 60% against the original on-prem jobs. These are the techniques that matter most on BigQuery:</p>
           <ul class="cs-list">
-            <li><strong>Partitioning and clustering.</strong> Curated tables are partitioned by date and clustered on the keys that jobs filter and join on, so BigQuery reads fewer blocks.</li>
-            <li><strong>Partition filters in every query.</strong> Jobs filter on the partition column directly. Tables that are always read by date can require a partition filter, so a full scan fails instead of running slowly.</li>
+            <li><strong>Partitioning and clustering.</strong> Partition tables by date and cluster them on the keys that jobs filter and join on, so BigQuery reads fewer blocks.</li>
+            <li><strong>Partition filters in every query.</strong> Filter on the partition column directly. Tables always read by date can require a partition filter, so a full scan fails instead of running slowly.</li>
             <li><strong>No <code>SELECT *</code>.</strong> BigQuery is columnar and charges by bytes read, so selecting only the needed columns cuts both runtime and cost.</li>
-            <li><strong>Window functions instead of self-joins.</strong> "Latest record per key" patterns that joined a table to its own aggregate became <code>QUALIFY ROW_NUMBER() OVER (…) = 1</code>, one scan instead of two.</li>
+            <li><strong>Window functions instead of self-joins.</strong> A "latest record per key" join of a table to its own aggregate can become <code>QUALIFY ROW_NUMBER() OVER (…) = 1</code>, one scan instead of two.</li>
           </ul>
         </section>
 
         <section class="cs-section" id="waves">
-          <h2><span class="num">07</span>How each wave was proven</h2>
-          <p>A migrated job wasn't done when it ran. It was done when its output matched the Cloudera job it replaced, on the same inputs, for long enough to trust it.</p>
+          <h2><span class="num">07</span>How I prove a migration</h2>
+          <p>A migrated job isn't done when it runs. It's done when its output matches the job it replaces, on the same inputs, for long enough to trust it. This is the loop I recommend:</p>
 
           <figure class="diagram compact">
             <div class="diagram-scroll">
@@ -459,14 +461,14 @@ COMMIT TRANSACTION;</code></pre>
 </svg>
 <!--/DG:definity-waves-->
             </div>
-            <figcaption><span><b>Figure 2.</b> The loop each wave went through. A diff mismatch goes back to translation, never forward to cutover.</span></figcaption>
+            <figcaption><span><b>Figure 2. Reference design.</b> The loop for each group of jobs. A diff mismatch goes back to translation, never forward to cutover.</span></figcaption>
           </figure>
 
           <ol class="cs-list">
             <li><strong>Inventory.</strong> List the jobs, the tables they read and write, and who consumes the output. The dependency map decides which jobs move together.</li>
             <li><strong>Translate.</strong> Port the Spark-Scala code to Databricks and translate the Impala SQL that depends on it.</li>
             <li><strong>Parallel run.</strong> Run old and new side by side on the same input files.</li>
-            <li><strong>Data diff.</strong> Compare row counts, column aggregates (sums, min / max, distinct counts) and row-level hashes. To keep hashes comparable, both outputs are read into Spark and hashed with the same function, rather than mixing Impala's and BigQuery's hash functions.</li>
+            <li><strong>Data diff.</strong> Compare row counts, column aggregates (sums, min / max, distinct counts) and row-level hashes. To keep hashes comparable, read both outputs into Spark and hash them with the same function, rather than mixing Impala's and BigQuery's hash functions.</li>
             <li><strong>Cutover.</strong> When diffs are clean, enable the Composer DAGs and pause the Cloudera jobs.</li>
             <li><strong>Decommission.</strong> Remove the old jobs and tables once nothing reads them.</li>
           </ol>
@@ -476,13 +478,13 @@ COMMIT TRANSACTION;</code></pre>
           <h2><span class="num">08</span>Results</h2>
           <div class="results-table-wrap">
             <table class="results-table">
-              <thead><tr><th>Outcome</th><th>Result</th><th>How it was measured</th></tr></thead>
+              <thead><tr><th>Outcome</th><th>Result</th><th>What it covers</th></tr></thead>
               <tbody>
-                <tr><td>XML / JSON ingestion runtime</td><td class="good">−80%</td><td>End-to-end runtime for the same feeds, previous ingestion path vs. the Scalaxb framework</td></tr>
-                <tr><td>SQL job runtime</td><td class="good">−60%</td><td>Runtime of translated and tuned BigQuery jobs vs. the original Impala jobs on Cloudera</td></tr>
-                <tr><td>Downstream consumers</td><td class="good">No changes</td><td>Same IBM MQ queues and message format before and after cutover</td></tr>
-                <tr><td>Spark-Scala jobs</td><td class="good">On Databricks (GCP)</td><td>Ported from Cloudera and scheduled in Cloud Composer</td></tr>
-                <tr><td>AWS sources</td><td class="good">In BigQuery</td><td>CSV and RDBMS data loaded through the Spark-Scala framework</td></tr>
+                <tr><td>XML / JSON ingestion runtime</td><td class="good">−80%</td><td>XML and JSON into BigQuery with the Scalaxb framework</td></tr>
+                <tr><td>SQL optimization</td><td class="good">−60%</td><td>Queries optimized against the original on-prem jobs</td></tr>
+                <tr><td>Messaging</td><td class="good">IBM MQ</td><td>A Java module sends messages built from a BigQuery table</td></tr>
+                <tr><td>Spark-Scala jobs</td><td class="good">On Databricks (GCP)</td><td>Migrated from on-prem Cloudera, with orchestration in Cloud Composer</td></tr>
+                <tr><td>AWS sources</td><td class="good">In BigQuery</td><td>Spark-Scala framework for CSV and RDBMS data</td></tr>
               </tbody>
             </table>
           </div>
@@ -493,19 +495,19 @@ COMMIT TRANSACTION;</code></pre>
           <h2><span class="num">09</span>Retrospective</h2>
           <div class="retro-grid">
             <div class="retro-card keep">
-              <h4>What I'd keep</h4>
+              <h4>What I'd insist on</h4>
               <ul>
                 <li>Generated types from XSDs. The XSD is the contract, so the parser should come from it.</li>
-                <li>Proving every wave with a parallel run and a data diff before cutover.</li>
-                <li>Holding the MQ contract fixed, which kept other teams out of the critical path.</li>
+                <li>Proving each step with a parallel run and a data diff before cutover.</li>
+                <li>Holding messaging contracts fixed, which keeps other teams out of the critical path.</li>
               </ul>
             </div>
             <div class="retro-card change">
-              <h4>What I'd do differently</h4>
+              <h4>What I'd do today</h4>
               <ul>
                 <li>Regenerate Scalaxb classes in CI on every XSD change, with a test against sample files, so new feed versions never reach production first.</li>
                 <li>Start SQL translation with an automated translator (BigQuery's SQL translation service supports Impala) and spend people's time on the semantic differences above.</li>
-                <li>Build the diff tooling as a reusable, config-driven job before wave one, with results stored as tables.</li>
+                <li>Build the diff tooling as a reusable, config-driven job first, with results stored as tables.</li>
               </ul>
             </div>
           </div>
@@ -517,7 +519,7 @@ COMMIT TRANSACTION;</code></pre>
             <div class="stack-group"><h4>Storage &amp; SQL</h4><div class="tags"><span class="tag">GCS</span><span class="tag">BigQuery</span></div></div>
             <div class="stack-group"><h4>Orchestrate &amp; publish</h4><div class="tags"><span class="tag">Cloud Composer</span><span class="tag">Java</span><span class="tag">IBM MQ</span></div></div>
           </div>
-          <p style="margin-top: 24px; font-size: 0.85rem; color: var(--muted);">Diagrams and code are simplified and use illustrative table and field names. Client-confidential details are left out.</p>
+          <p style="margin-top: 24px; font-size: 0.85rem; color: var(--muted);">Diagrams and code are reference examples and use illustrative table and field names. Client-confidential details are left out.</p>
         </section>
       </article>
 

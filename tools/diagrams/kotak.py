@@ -24,7 +24,7 @@ def arch():
            ['transactions', 'folios · NAV', 'distributors', 'redo / archive logs'], mono=[3])
     d.node('gge', 214, 66, 160, 'ingest', 'CDC', 'GoldenGate Extract', ['reads redo logs'])
     d.node('trail', 214, 162, 160, 'ingest', 'Durable', 'Trail files', ['SCN-ordered'])
-    d.node('ggbd', 214, 258, 160, 'ingest', 'Delivery', 'GG for Big Data', ['S3 handler · Avro'])
+    d.node('ggbd', 214, 258, 160, 'ingest', 'Delivery', 'GG for Big Data', ['writes to S3'])
 
     # lakehouse
     d.node('bronze', 412, 66, 140, 'bronze', 'Bronze', 'Change log',
