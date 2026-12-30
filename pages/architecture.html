@@ -235,6 +235,10 @@
             <span class="section-tag">Case studies</span>
             <h2>Systems I've designed and built</h2>
           </div>
+          <div class="arch-banner animate-in">
+            <p><strong>Try to break a CDC merge.</strong> <span>Send late, duplicate and failed changes into a live model of the merge logic and see what survives.</span></p>
+            <a class="btn btn-sm" href="cdc-demo.html">Open the interactive demo →</a>
+          </div>
           <div class="cs-grid">
             <a class="cs-card animate-in" href="case-studies/kotak-cdc-lakehouse.html">
               <span class="cs-card-kicker">Kotak Mutual Fund · CDC · AWS</span>
@@ -249,7 +253,7 @@
               <h3>A greenfield lakehouse for India's largest mutual fund</h3>
               <p>NiFi and Spark ingestion from three RDBMS families, a reconciliation gate, dbt dimensional models for Customer and Distributor 360, and Atlas lineage.</p>
               <div class="flow-strip"><span class="source">Oracle · MSSQL · MariaDB</span><b>→</b><span class="ingest">NiFi + Spark</span><b>→</b><span class="bronze">HDFS</span><b>→</b><span class="gold">dbt marts</span><b>→</b><span class="serve">Impala</span></div>
-              <div class="cs-card-metrics"><span><b>40TB</b> onboarded</span><span><b>95%</b> recon accuracy</span><span><b>−90%</b> runtime</span></div>
+              <div class="cs-card-metrics"><span><b>40TB</b> onboarded</span><span><b>99%</b> recon accuracy</span><span><b>−90%</b> runtime</span></div>
               <span class="cs-card-cta">Read the case study →</span>
             </a>
             <a class="cs-card animate-in" style="--delay: 0.1s" href="case-studies/definity-migration.html">

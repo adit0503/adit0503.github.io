@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Interactive CDC Merge Demo — Aditya Shashank Chavan</title>
+    <meta name="description" content="Send late, duplicate and failed database changes into two merge strategies and see which one still matches the source. An interactive model that runs in your browser." />
+    <link rel="canonical" href="https://adit0503.github.io/pages/cdc-demo.html" />
+    <meta property="og:title" content="Try to break a CDC merge" />
+    <meta property="og:description" content="Send late, duplicate and failed database changes into two merge strategies and see which one still matches the source. An interactive model that runs in your browser." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://adit0503.github.io/pages/cdc-demo.html" />
+    <meta property="og:image" content="https://adit0503.github.io/img/og-card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../css/styles.css" />
+    <link rel="stylesheet" href="../css/architecture.css" />
+    <link rel="stylesheet" href="../css/cdc-demo.css" />
+    <noscript><style>.animate-in{opacity:1!important;transform:none!important;}</style></noscript>
+    <script>(function(){var t=localStorage.getItem('theme')||(window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);})();</script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="../index.html" class="logo">AC</a>
+        <nav class="top-nav" id="main-nav">
+          <a href="../index.html">Home</a>
+          <a href="experience.html">Experience</a>
+          <a href="projects.html">Projects</a>
+          <a class="active" href="architecture.html">Architecture</a>
+          <a href="skills.html">Skills</a>
+          <a href="education.html">Education</a>
+          <a href="../knowledge/index.html">Knowledge Base</a>
+        </nav>
+        <div class="header-actions">
+          <button class="theme-toggle" id="theme-toggle" aria-label="Toggle theme">
+            <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+          </button>
+          <a class="btn btn-sm" href="mailto:adit0503@gmail.com?subject=Resume%20request&amp;body=Hi%20Aditya%2C%0A%0AI%20came%20across%20your%20portfolio%20and%20would%20like%20a%20copy%20of%20your%20resume.%0A%0AName%3A%0ACompany%3A%0ARole%20I%27m%20hiring%20for%3A%0A%0AThanks%2C">Request Resume</a>
+          <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+            <span></span><span></span><span></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="cs-hero">
+        <div class="container">
+          <nav class="cs-crumbs" aria-label="Breadcrumb">
+            <a href="architecture.html">Architecture</a><span>/</span><span>Interactive demo</span>
+          </nav>
+          <h1 class="animate-in">Try to break a CDC merge</h1>
+          <p class="cs-lede animate-in" style="--delay: 0.1s">Change data capture copies every database change into the lakehouse. In practice, changes arrive late, arrive twice, or belong to a job that failed. Send those faults into the two merges below and see which table still matches the source.</p>
+        </div>
+      </section>
+
+      <article class="cs-body">
+        <section class="cs-section" id="demo" style="padding-top: 16px;">
+          <noscript><p>This demo needs JavaScript. The <a class="inline" href="case-studies/kotak-cdc-lakehouse.html#merge">case study</a> explains the same merge rules in text.</p></noscript>
+          <div id="cdc-app" hidden>
+            <div class="cdc-panel">
+              <h3>Start with a fault</h3>
+              <div class="cdc-buttons">
+                <button type="button" class="filter-btn" data-scenario="late" aria-pressed="false">Out of order</button>
+                <button type="button" class="filter-btn" data-scenario="duplicate" aria-pressed="false">Delivered twice</button>
+                <button type="button" class="filter-btn" data-scenario="retry" aria-pressed="false">Failed job, retried late</button>
+                <button type="button" class="filter-btn" data-scenario="revive" aria-pressed="false">Old update after a delete</button>
+              </div>
+              <div class="cdc-storybar">
+                <p id="cdc-story" role="status" tabindex="-1">All three tables match. Pick a fault above, or use the controls below the tables to make your own.</p>
+                <button type="button" class="btn btn-sm" id="cdc-next" hidden>Next step</button>
+              </div>
+            </div>
+
+            <div class="cdc-panel">
+              <h3>Changes waiting to be merged, in arrival order</h3>
+              <ul class="cdc-queue" id="cdc-queue"></ul>
+              <p class="cdc-failed" id="cdc-failed"></p>
+            </div>
+
+            <div class="cdc-tables">
+              <div class="cdc-panel" style="--c: var(--dg-source)">
+                <h3>Source (Oracle)</h3>
+                <p>The truth. SCN is Oracle's commit number, so a higher SCN means a newer change.</p>
+                <table class="cdc-table" id="cdc-source" aria-label="Source table">
+                  <thead><tr><th scope="col">Folio</th><th scope="col">Units</th><th scope="col">SCN</th><th scope="col"><span aria-hidden="true"></span></th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div class="cdc-panel" style="--c: var(--dg-bronze)">
+                <h3>Merge by arrival order</h3>
+                <p>Whatever lands last wins.</p>
+                <table class="cdc-table" id="cdc-arrival" aria-label="Table merged by arrival order">
+                  <thead><tr><th scope="col">Folio</th><th scope="col">Units</th><th scope="col">SCN</th><th scope="col"><span aria-hidden="true"></span></th></tr></thead>
+                  <tbody></tbody>
+                </table>
+                <p class="cdc-status" id="cdc-arrival-status"></p>
+              </div>
+              <div class="cdc-panel" style="--c: var(--dg-serve)">
+                <h3>Merge by commit order</h3>
+                <p>A change applies only if its SCN is newer than the stored row.</p>
+                <table class="cdc-table" id="cdc-commit" aria-label="Table merged by commit order">
+                  <thead><tr><th scope="col">Folio</th><th scope="col">Units</th><th scope="col">SCN</th><th scope="col"><span aria-hidden="true"></span></th></tr></thead>
+                  <tbody></tbody>
+                </table>
+                <p class="cdc-status" id="cdc-commit-status"></p>
+              </div>
+            </div>
+
+            <div class="cdc-panel" style="margin-top: 16px;">
+              <h3>Change the source</h3>
+              <div class="cdc-buttons">
+                <button type="button" class="filter-btn" id="cdc-insert">Open a folio</button>
+                <button type="button" class="filter-btn" id="cdc-update">Update a folio</button>
+                <button type="button" class="filter-btn" id="cdc-delete">Close a folio</button>
+              </div>
+              <h3>Cause a fault</h3>
+              <div class="cdc-buttons">
+                <button type="button" class="filter-btn" id="cdc-shuffle">Shuffle waiting changes</button>
+                <button type="button" class="filter-btn" id="cdc-duplicate">Redeliver an old change</button>
+                <button type="button" class="filter-btn" id="cdc-fail">Fail this batch</button>
+              </div>
+              <h3>Run the pipeline</h3>
+              <div class="cdc-buttons">
+                <button type="button" class="btn btn-sm" id="cdc-run">Run merge</button>
+                <button type="button" class="filter-btn" id="cdc-retry">Retry failed batch</button>
+                <button type="button" class="filter-btn" id="cdc-reset">Reset</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="cs-section" id="stress">
+          <h2>Four examples aren't proof</h2>
+          <p>This runs 1,000 random histories in your browser. Each one mixes inserts, updates and deletes with shuffled, duplicated and failed batches. Once every batch has been delivered, each table is compared with the source.</p>
+          <div class="cdc-buttons"><button type="button" class="btn" id="cdc-stress">Run 1,000 random histories</button></div>
+          <div role="status">
+            <div class="cdc-stress" id="cdc-stress-result" hidden>
+              <div class="cdc-panel"><p><b id="cdc-stress-arrival"></b>of 1,000 correct when merging by arrival order</p></div>
+              <div class="cdc-panel"><p><b id="cdc-stress-commit"></b>of 1,000 correct when merging by commit order</p></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="cs-section" id="rules">
+          <h2>The rules that make it hold</h2>
+          <ol class="cs-list">
+            <li><strong>Collapse each batch.</strong> Keep only the change with the highest SCN for each key.</li>
+            <li><strong>Apply conditionally.</strong> Skip any change that isn't newer than the stored row. That makes every batch safe to run again.</li>
+            <li><strong>Remember deletes.</strong> A deleted key leaves a tombstone with its SCN. Without one, an older update that arrives later would bring the row back.</li>
+          </ol>
+          <p>This is a small JavaScript model with made-up data, not production code. The real pipelines run on Spark, and they also handle schema changes, partitioning and tables far larger than this one. You can read the <a class="inline" href="https://github.com/adit0503/adit0503.github.io/blob/master/js/cdc-engine.js">merge engine</a> and its <a class="inline" href="https://github.com/adit0503/adit0503.github.io/blob/master/tools/tests/cdc-engine.test.js">tests</a> on GitHub.</p>
+          <a class="case-link" href="case-studies/kotak-cdc-lakehouse.html">Read the 8TB-a-day CDC case study →</a>
+        </section>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>© 2026 Aditya Shashank Chavan. Built with care.</p>
+        <div class="footer-links">
+          <a href="experience.html">Experience</a>
+          <a href="projects.html">Projects</a>
+          <a href="frameworks.html">Frameworks</a>
+          <a href="../knowledge/index.html">Knowledge Base</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="../js/main.js"></script>
+    <script src="../js/cdc-engine.js"></script>
+    <script src="../js/cdc-demo.js"></script>
+  </body>
+</html>

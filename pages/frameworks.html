@@ -216,8 +216,8 @@ def run_table(spark, spec: TableSpec, run_id: str, state, hooks) -&gt; None:
             <h2>Reconciliation framework</h2>
             <span class="fw-used">SBI Funds Management</span>
           </div>
-          <p>Before a batch is promoted from bronze to silver, the framework proves it matches the source. It checks at three levels, from cheap to expensive, and writes every result to an audit table. At SBI Funds it covered 5TB+ of ingested data at 95% reconciliation accuracy. The remaining differences were investigated and documented as known exceptions rather than hidden.</p>
-          <!-- VERIFY: how the 95% figure was defined (share of tables, rows or checks passing) and what the documented exceptions typically were -->
+          <p>Before a batch is promoted from bronze to silver, the framework proves it matches the source. It checks at three levels, from cheap to expensive, and writes every result to an audit table. At SBI Funds it covered 5TB+ of ingested data at 99% reconciliation accuracy. The remaining differences were investigated and documented as known exceptions rather than hidden.</p>
+          <!-- VERIFY: how the 99% figure was defined (share of tables, rows or checks passing) and what the documented exceptions typically were -->
 
           <figure class="diagram compact">
             <div class="diagram-scroll">
@@ -297,7 +297,7 @@ WHERE  s.row_hash IS NULL OR t.row_hash IS NULL OR s.row_hash &lt;&gt; t.row_has
             <div>
               <h4>What it made possible</h4>
               <ul>
-                <li><strong>5TB+ ingested at 95% reconciliation accuracy</strong> at SBI Funds, with the remaining differences documented as exceptions.</li>
+                <li><strong>5TB+ ingested at 99% reconciliation accuracy</strong> at SBI Funds, with the remaining differences documented as exceptions.</li>
                 <li><strong>Business sign-off on evidence.</strong> Teams could see the L2 totals match their own figures before using a table.</li>
                 <li><strong>Faster root cause.</strong> L3 output lists the exact keys at fault, so an investigation starts from rows, not guesses.</li>
               </ul>

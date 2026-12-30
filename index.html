@@ -83,7 +83,7 @@
             <div class="hero-copy">
               <span class="eyebrow">Lead Data Engineer · Data Platform Architecture</span>
               <h1 class="hero-title">I design the lakehouse platforms that regulated enterprises run on.</h1>
-              <p class="hero-desc">8+ years building data platforms for mutual funds, insurers and consumer brands: log-based CDC at 8TB+ a day, a greenfield 40TB lakehouse, and on-prem to cloud migrations. I care about the parts that make data trustworthy: reconciliation, idempotent pipelines, and governance that's on from day one. I lead a team, and I still write the frameworks.</p>
+              <p class="hero-desc">8+ years in software and data engineering, from a real-time product startup to services firms building for mutual funds, insurers and consumer brands. I've delivered log-based CDC at 8TB+ a day, a greenfield 40TB lakehouse, and on-prem to cloud migrations. MS in Computer Science from USC, with 1.5 years working in Los Angeles. I lead a team, and I still write the frameworks.</p>
               <div class="hero-actions">
                 <a class="btn" href="pages/architecture.html">Read the case studies</a>
                 <a class="btn btn-secondary" href="mailto:adit0503@gmail.com?subject=Resume%20request&amp;body=Hi%20Aditya%2C%0A%0AI%20came%20across%20your%20portfolio%20and%20would%20like%20a%20copy%20of%20your%20resume.%0A%0AName%3A%0ACompany%3A%0ARole%20I%27m%20hiring%20for%3A%0A%0AThanks%2C">Request Resume</a>
@@ -94,7 +94,7 @@
               <div class="hero-stats">
                 <div class="stat animate-in" style="--delay: 0.1s">
                   <span class="stat-number" data-target="8">0</span><span class="stat-suffix">+</span>
-                  <p>Years in Data Engineering</p>
+                  <p>Years in software and data engineering</p>
                 </div>
                 <div class="stat animate-in" style="--delay: 0.2s">
                   <span class="stat-number" data-target="8">0</span><span class="stat-suffix">TB+</span>
@@ -167,7 +167,7 @@
           <dl class="glance animate-in">
             <div><dt>Now</dt><dd>Lead Data Engineer, Crisp Analytics. Leading a team of 4.</dd></div>
             <div><dt>Looking for</dt><dd><span class="dot"></span>Staff / Lead Data Engineer and data platform roles</dd></div>
-            <div><dt>Core strengths</dt><dd>Lakehouse design, CDC, Spark at scale, data governance</dd></div>
+            <div><dt>Background</dt><dd>Product startup and services firms. MS from USC, 1.5 years working in the US.</dd></div>
             <div><dt>Domains</dt><dd>Capital markets, insurance, consumer goods, fintech</dd></div>
             <div><dt>Location</dt><dd>Mumbai, India. Open to remote and relocation.</dd></div>
           </dl>
@@ -183,6 +183,10 @@
             <h2>Architecture case studies</h2>
             <p style="color: var(--text-secondary); margin-top: 12px; max-width: 720px; line-height: 1.75;">How the systems were designed, which alternatives I rejected, and what I'd change. Each one has diagrams, code and the reasoning behind the numbers.</p>
           </div>
+          <div class="arch-banner animate-in">
+            <p><strong>Try to break a CDC merge.</strong> <span>Send late, duplicate and failed changes into a live model of the merge logic and see what survives.</span></p>
+            <a class="btn btn-sm" href="pages/cdc-demo.html">Open the interactive demo →</a>
+          </div>
           <div class="cs-grid">
             <a class="cs-card animate-in" href="pages/case-studies/kotak-cdc-lakehouse.html">
               <span class="cs-card-kicker">Kotak Mutual Fund · CDC · AWS</span>
@@ -197,7 +201,7 @@
               <h3>A greenfield lakehouse for India's largest mutual fund</h3>
               <p>NiFi and Spark ingestion from three database families, a reconciliation gate, dbt models for Customer and Distributor 360, and Atlas lineage.</p>
               <div class="flow-strip"><span class="source">Oracle · MSSQL · MariaDB</span><b>→</b><span class="ingest">NiFi + Spark</span><b>→</b><span class="gold">dbt marts</span><b>→</b><span class="serve">Impala</span></div>
-              <div class="cs-card-metrics"><span><b>40TB</b> onboarded</span><span><b>95%</b> recon accuracy</span><span><b>−90%</b> runtime</span></div>
+              <div class="cs-card-metrics"><span><b>40TB</b> onboarded</span><span><b>99%</b> recon accuracy</span><span><b>−90%</b> runtime</span></div>
               <span class="cs-card-cta">Read the case study →</span>
             </a>
           </div>
@@ -218,7 +222,7 @@
             <div class="card card-highlight animate-in" style="--delay: 0.1s">
               <div class="card-icon">🏗️</div>
               <h3>Data Platform Architecture</h3>
-              <p>Greenfield design and setup of DataLake platforms on Cloudera, AWS, and GCP. Medallion architecture, dimensional modeling, and Customer 360 data products.</p>
+              <p>Lakehouses designed from the first table up, on Cloudera, AWS and GCP: medallion layers, dimensional models, and the Customer 360 data products the business uses.</p>
             </div>
             <div class="card card-highlight animate-in" style="--delay: 0.2s">
               <div class="card-icon">⚡</div>
@@ -228,17 +232,17 @@
             <div class="card card-highlight animate-in" style="--delay: 0.3s">
               <div class="card-icon">☁️</div>
               <h3>Cloud-Native Migrations</h3>
-              <p>Migrating on-prem analytics workloads to cloud with AI-assisted tooling. Expertise across AWS EMR/Glue, GCP Databricks/BigQuery, Azure Databricks, and hybrid Cloudera environments.</p>
+              <p>On-prem analytics moved to AWS and GCP, with AI-assisted code conversion and data diffs that prove the new output matches the old. EMR, Glue, Databricks, BigQuery and Cloudera.</p>
             </div>
             <div class="card card-highlight animate-in" style="--delay: 0.4s">
               <div class="card-icon">📊</div>
               <h3>Data Governance & Quality</h3>
-              <p>PII tagging with Apache Atlas, data lineage tracking across Spark and dbt pipelines. AWS Lake Formation and Databricks Unity Catalog for centralized governance and access control.</p>
+              <p>PII tagged and lineage tracked with Apache Atlas across Spark and dbt. Access controlled centrally through AWS Lake Formation and Databricks Unity Catalog.</p>
             </div>
             <div class="card card-highlight animate-in" style="--delay: 0.5s">
               <div class="card-icon">🔧</div>
               <h3>Lakehouse Architecture</h3>
-              <p>Delta Lake medallion patterns (Bronze/Silver/Gold), Apache Iceberg with time-travel and schema evolution, Hudi for incremental upserts. Databricks Unity Catalog for unified governance.</p>
+              <p>Iceberg, Hudi and Delta Lake in production, chosen per workload: Iceberg for time travel and schema evolution, Hudi for incremental upserts, Delta for Databricks.</p>
             </div>
             <div class="card card-highlight animate-in" style="--delay: 0.6s">
               <div class="card-icon">👥</div>
@@ -263,7 +267,7 @@
                 <div class="timeline-date">Oct 2024 — Present</div>
                 <h3>Lead Data Engineer</h3>
                 <p class="company">Crisp Analytics Pvt Ltd, Mumbai</p>
-                <p>Leading data engineering initiatives for SBI Funds Management and Kotak Mutual Fund. Greenfield DataLakehouse design on Cloudera, 40TB+ data across Oracle, SQL Server, and MariaDB sources.</p>
+                <p>Leading platform work for two Indian asset managers: a greenfield 40TB lakehouse on Cloudera for SBI Funds Management, and an AWS ingestion framework handling 8TB+ a day for Kotak Mutual Fund.</p>
                 <div class="tags">
                   <span class="tag">Cloudera</span>
                   <span class="tag">AWS</span>
@@ -279,7 +283,7 @@
                 <div class="timeline-date">Jul 2021 — Oct 2024</div>
                 <h3>Senior Data Engineer</h3>
                 <p class="company">Quantiphi Analytics Solutions Pvt Ltd, Mumbai</p>
-                <p>Multi-client engagements building ETL pipelines, cloud migrations, and lakehouse architectures for Scotts-Miracle Gro, Definity Financial, 4G-Capital, and Aflac.</p>
+                <p>Delivered pipelines, cloud migrations and lakehouses for four clients across consumer goods, insurance and fintech: Scotts-Miracle Gro, Definity Financial, 4G-Capital and Aflac.</p>
                 <div class="tags">
                   <span class="tag">GCP</span>
                   <span class="tag">Databricks</span>
@@ -296,7 +300,7 @@
                 <div class="timeline-date">Jan 2020 — Jul 2021</div>
                 <h3>Software Engineer — Big Data</h3>
                 <p class="company">Zineone India Pvt Ltd, Mumbai</p>
-                <p>Spark Streaming on EMR consuming Kafka topics for real-time user event ingestion, CDC using AWS DMS, and event-driven architectures on Amazon MSK.</p>
+                <p>Product startup. Built the Spark Streaming pipelines that turned live shopper events on Kafka into features for a real-time purchase propensity model.</p>
                 <div class="tags">
                   <span class="tag">Kafka</span>
                   <span class="tag">Spark Streaming</span>

@@ -6,7 +6,7 @@
   var root = document.documentElement;
   var storedTheme = localStorage.getItem('theme');
   var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  var theme = storedTheme || (prefersDark ? 'dark' : 'dark');
+  var theme = storedTheme || (prefersDark ? 'dark' : 'light');
   root.setAttribute('data-theme', theme);
 
   function setTheme(t) {

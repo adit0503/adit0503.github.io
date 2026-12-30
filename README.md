@@ -26,6 +26,7 @@ Personal portfolio website showcasing data engineering expertise, projects, and 
 | `pages/architecture.html` | Reference lakehouse blueprint, design principles, case study index, decision records (ADRs), leadership |
 | `pages/frameworks.html` | Reusable frameworks: metadata-driven ingestion, reconciliation, validation, Airflow operators, Iceberg health, AI-assisted migration |
 | `pages/case-studies/*.html` | Architecture case studies (Kotak CDC lakehouse, SBI greenfield lakehouse, Definity GCP migration, Zineone real-time scoring) with SVG diagrams |
+| `pages/cdc-demo.html` | Interactive CDC merge demo: late, duplicate and failed changes against two merge strategies |
 | `pages/projects.html` | Filterable project showcase with impact metrics |
 | `pages/skills.html` | Depth & evidence matrix + categorized tech stack |
 | `pages/education.html` | USC MS CS + Mumbai BE with coursework |
@@ -69,14 +70,18 @@ python3 -m http.server
 ├── css/
 │   ├── styles.css        # global design tokens + layout
 │   ├── knowledge.css     # knowledge base styles
+│   ├── cdc-demo.css      # interactive CDC demo
 │   └── architecture.css  # case studies, diagrams, ADRs, frameworks
 ├── js/
 │   ├── main.js           # theme, nav, animations, filters
+│   ├── cdc-engine.js     # CDC merge simulator (no DOM)
+│   ├── cdc-demo.js       # UI for the CDC demo
 │   ├── case-study.js     # on-this-page section highlighting
 │   └── knowledge.js      # knowledge base search
 ├── pages/
 │   ├── architecture.html
 │   ├── frameworks.html
+│   ├── cdc-demo.html
 │   ├── case-studies/     # kotak, sbi, definity, realtime-propensity
 │   ├── education.html
 │   ├── experience.html
@@ -95,6 +100,7 @@ python3 -m http.server
 │   └── platform/         # governance, CDC, modeling, cost
 ├── tools/
 │   ├── diagrams/         # Python SVG diagram generators
+│   ├── tests/            # node --test tools/tests/
 │   └── og/               # source for img/og-card.png
 └── img/
     └── og-card.png       # social preview image

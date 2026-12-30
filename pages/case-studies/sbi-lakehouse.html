@@ -77,10 +77,10 @@
               <span class="cs-metric-how">Combined Oracle, SQL Server and MariaDB sources covered by the ingestion frameworks</span>
             </div>
             <div class="cs-metric">
-              <span class="cs-metric-value">95%</span>
+              <span class="cs-metric-value">99%</span>
               <span class="cs-metric-label">reconciliation accuracy</span>
               <span class="cs-metric-how">On 5TB+ ingested; the remaining differences traced to documented causes</span>
-              <!-- VERIFY: what the 95% is a share of (rows, check results, or tables) and that it is first-run accuracy -->
+              <!-- VERIFY: what the 99% is a share of (rows, check results, or tables) and that it is first-run accuracy -->
             </div>
             <div class="cs-metric">
               <span class="cs-metric-value">−90%</span>
@@ -475,15 +475,15 @@ def l3_compare(src, brz, keys, cols):
                       .otherwise("match").alias("result")))</code></pre>
           </div>
 
-          <h3>What the 95% means, and what happens to the rest</h3>
-          <p>On the 5TB+ the pipelines ingest, 95% of the data reconciled exactly against the source on the first comparison. The remaining differences were not waved through. Each one was traced, and they fell into a small number of known causes:</p>
+          <h3>What the 99% means, and what happens to the rest</h3>
+          <p>On the 5TB+ the pipelines ingest, 99% of the data reconciled exactly against the source on the first comparison. The remaining differences were not waved through. Each one was traced, and they fell into a small number of known causes:</p>
           <ul class="cs-list">
             <li><strong>Late source-side corrections.</strong> Rows corrected at the source after the extract window. The next incremental pull picks them up, and the check is re-run for that date.</li>
             <li><strong>Precision and time differences.</strong> Different numeric scales across engines, SQL Server's <code>datetime</code> rounding, and MariaDB <code>TIMESTAMP</code> values that are converted to the session time zone on read. These are fixed by normalising before comparison, not by loosening the check.</li>
             <li><strong>Deletes.</strong> Watermark pulls never see a hard-deleted row, and soft-deleted rows are flagged differently in each system. Tables with deletes get a periodic key-only L3 comparison to find rows that no longer exist at source.</li>
           </ul>
           <p>Each cause is recorded as a documented exception for that table, with the rule that explains it. Anything that doesn't match a documented cause still blocks promotion.</p>
-          <!-- VERIFY: the actual causes behind the remaining ~5% and how exceptions were documented and approved -->
+          <!-- VERIFY: the actual causes behind the remaining ~1% and how exceptions were documented and approved -->
           <p>See also the <a class="inline" href="../frameworks.html#reconciliation">reconciliation framework</a> write-up.</p>
         </section>
 
@@ -535,7 +535,7 @@ def l3_compare(src, brz, keys, cols):
               <tbody>
                 <tr><td>Source data in scope</td><td class="good">40TB</td><td>Combined size of the Oracle, SQL Server and MariaDB sources covered by the ingestion frameworks</td></tr>
                 <tr><td>Data through production pipelines</td><td class="good">5TB+</td><td>Data ingested by the pipelines into the lakehouse</td></tr>
-                <tr><td>Reconciliation accuracy</td><td class="good">95%</td><td>Data matching source exactly on first comparison; remaining differences traced to documented causes</td></tr>
+                <tr><td>Reconciliation accuracy</td><td class="good">99%</td><td>Data matching source exactly on first comparison; remaining differences traced to documented causes</td></tr>
                 <tr><td>Runtime of migrated workloads</td><td class="good">−90%</td><td>Pipeline runtime before vs. after moving to Airflow orchestration and the Python framework</td></tr>
                 <tr><td>PII governance</td><td class="good">Tagged at bronze</td><td>Atlas classifications set on onboarding and propagated through lineage</td></tr>
                 <tr><td>Team</td><td class="good">4 engineers</td><td>Led from greenfield design to production support</td></tr>

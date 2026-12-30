@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Projects — Aditya Shashank Chavan</title>
-    <meta name="description" content="A collection of enterprise-scale data engineering projects across multiple domains — from Capital Markets to Insurance to Real-time Analytics." />
+    <meta name="description" content="Data platforms, migrations and streaming systems built for asset managers, insurers, consumer brands and a product startup." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -45,7 +45,7 @@
       <section class="page-hero">
         <div class="container">
           <h1 class="animate-in">Projects</h1>
-          <p class="page-desc animate-in" style="--delay: 0.1s">A collection of enterprise-scale data engineering projects across multiple domains — from Capital Markets to Insurance to Real-time Analytics.</p>
+          <p class="page-desc animate-in" style="--delay: 0.1s">Data platforms, migrations and streaming systems built for asset managers, insurers, consumer brands and a product startup.</p>
         </div>
       </section>
 
@@ -75,11 +75,11 @@
               </div>
               <h3>SBI Funds DataLakehouse Platform</h3>
               <p class="project-org">Crisp Analytics → SBI Funds Management</p>
-              <p>Greenfield design of a DataLakehouse on Cloudera On-Premise with ingestion frameworks across Oracle, SQL Server, and MariaDB sources. Dimensional modeling with medallion architecture for Customer 360 and Distributor 360.</p>
+              <p>A lakehouse built from scratch on on-prem Cloudera. It brings Oracle, SQL Server and MariaDB data together and serves Customer 360 and Distributor 360 models to the business.</p>
               <div class="project-impact">
                 <span class="impact-item">📊 40TB managed</span>
                 <span class="impact-item">⚡ 90% faster pipelines</span>
-                <span class="impact-item">✅ 95% accuracy</span>
+                <span class="impact-item">✅ 99% accuracy</span>
               </div>
               <div class="tags">
                 <span class="tag">Cloudera</span>
@@ -99,7 +99,7 @@
               </div>
               <h3>Kotak MF Ingestion Framework</h3>
               <p class="project-org">Crisp Analytics → Kotak Mutual Fund</p>
-              <p>Scalable ingestion framework processing 8TB+ daily using Oracle GoldenGate for real-time CDC. Apache Iceberg/Hudi on S3 with incremental upserts, schema evolution, and time-travel queries. AWS Lake Formation for governance.</p>
+              <p>A modular ingestion framework that captures 8TB+ of Oracle changes a day through GoldenGate and merges them into Iceberg and Hudi tables on S3, with access governed by Lake Formation.</p>
               <div class="project-impact">
                 <span class="impact-item">📊 8TB+ daily</span>
                 <span class="impact-item">💰 33% cost savings</span>
@@ -123,7 +123,7 @@
               </div>
               <h3>Scotts-Miracle Gro — Iceberg ETL Platform</h3>
               <p class="project-org">Quantiphi → Scotts-Miracle Gro LLC</p>
-              <p>Custom Airflow operators for ETL on EMR & EKS. Spark-Scala ingestion into Apache Iceberg tables with time-travel, schema evolution, and snapshot-based incremental reads. Partition pruning and predicate pushdown for Athena optimization.</p>
+              <p>Custom Airflow operators run Spark-Scala pipelines on EMR and EKS, loading varied source formats into Iceberg. Partition pruning and predicate pushdown made Athena queries 30% faster.</p>
               <div class="project-impact">
                 <span class="impact-item">⚡ 30% runtime improvement</span>
                 <span class="impact-item">🧊 Iceberg tables</span>
@@ -146,7 +146,7 @@
               </div>
               <h3>Definity Financial — Cloud Migration</h3>
               <p class="project-org">Quantiphi → Definity Financial Corporation</p>
-              <p>End-to-end migration of Spark-Scala jobs from Cloudera on-prem to GCP Databricks. Data-ingestion framework with Scalaxb for XML/JSON parsing into BigQuery, achieving 80% runtime reduction and 60% SQL optimization.</p>
+              <p>Moved an insurer's Spark-Scala jobs from on-prem Cloudera to Databricks on GCP. A Scalaxb framework for loading XML and JSON into BigQuery cut ingestion runtime by 80%.</p>
               <div class="project-impact">
                 <span class="impact-item">⚡ 80% faster ingestion</span>
                 <span class="impact-item">📈 60% SQL optimization</span>
@@ -167,7 +167,7 @@
               </div>
               <h3>4G-Capital — Databricks Lakehouse</h3>
               <p class="project-org">Quantiphi → 4G-Capital LLC</p>
-              <p>Delta Lake architectures with medallion patterns (Bronze/Silver/Gold) on Databricks. Unity Catalog for centralized governance and access control. Notebook-based workflows with job orchestration for scheduled ETL.</p>
+              <p>A Delta Lake platform on Databricks with bronze, silver and gold layers, scheduled notebook workflows, and governance centralized in Unity Catalog.</p>
               <div class="project-impact">
                 <span class="impact-item">🏗️ Medallion architecture</span>
                 <span class="impact-item">🔐 Unity Catalog</span>
@@ -186,7 +186,7 @@
               </div>
               <h3>Aflac — ETL & Data Processing</h3>
               <p class="project-org">Quantiphi → Aflac Inc</p>
-              <p>ETL pipelines on AWS Glue and EMR for ingesting, transforming, and storing data in optimized DynamoDB schemas. Spark jobs for large-scale processing with data validation frameworks across 4 environments.</p>
+              <p>Glue and EMR pipelines that load data into DynamoDB for low-latency retrieval, with validation frameworks checking accuracy across four environments.</p>
               <div class="project-impact">
                 <span class="impact-item">🔧 4 environments</span>
                 <span class="impact-item">📋 Data validation</span>
@@ -206,7 +206,7 @@
               </div>
               <h3>Real-time EPP Scoring — Spark Streaming</h3>
               <p class="project-org">Zineone India Pvt Ltd</p>
-              <p>Spark Streaming jobs on EMR consuming Kafka topics for real-time user event ingestion triggering EPP scoring engines. CDC using AWS DMS for MySQL ingestion into S3-backed Hive tables. Event-driven architecture on Amazon MSK.</p>
+              <p>Spark Streaming jobs that turn live shopper events on Kafka into features and trigger early purchase propensity (EPP) scoring. AWS DMS captures changes from MySQL alongside.</p>
               <div class="project-impact">
                 <span class="impact-item">📡 Real-time streaming</span>
                 <span class="impact-item">🤖 ML scoring</span>
@@ -229,7 +229,7 @@
               </div>
               <h3>Inventory Management & Document Search</h3>
               <p class="project-org">USC Facilities Management Services</p>
-              <p>Searchable inventory management system with automated document processing. OCR pipeline using Tesseract engine with Solr and Lucene for full-text search across extracted invoice data.</p>
+              <p>A searchable inventory and document system for a university department in Los Angeles. Tesseract OCR extracts text from documents, and Solr and Lucene make it searchable.</p>
               <div class="project-impact">
                 <span class="impact-item">🔍 Full-text search</span>
                 <span class="impact-item">📄 OCR extraction</span>

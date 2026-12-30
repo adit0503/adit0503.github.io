@@ -366,6 +366,8 @@ WHEN NOT MATCHED AND s.op_type &lt;&gt; 'D' THEN INSERT ({cols}) VALUES ({vals})
           </div>
           <p>For Hudi tables the same semantics come from configuration rather than SQL: <code>commit_scn</code> is the precombine (ordering) field, and deletes are written with <code>_hoodie_is_deleted = true</code>. Hudi then resolves "latest wins" both within the batch and against data already stored.</p>
 
+          <p><a class="case-link" href="../cdc-demo.html">Try to break this merge in the interactive demo →</a></p>
+
           <h3>Schema drift</h3>
           <p>Before each merge, the incoming Avro schema is compared with the target table. <strong>Additive changes</strong> (new nullable columns) are applied automatically with <code>ALTER TABLE … ADD COLUMN</code>, which both formats handle as a metadata-only change. <strong>Breaking changes</strong> (type narrowing, dropped or renamed key columns) send that table's batch to quarantine and raise an alert. Other tables keep flowing, and the quarantined batch replays from bronze once the change is agreed with the source team.</p>
         </section>
