@@ -60,13 +60,13 @@
             <span class="tag">GCP</span>
           </div>
           <h1 class="animate-in">Moving an insurer's Spark estate from Cloudera to GCP without breaking downstream systems</h1>
-          <p class="cs-lede animate-in" style="--delay: 0.1s">Definity Financial, a Canadian property and casualty insurer, was moving its data workloads off on-prem Cloudera. I ported Spark-Scala jobs to Databricks on GCP, built the ingestion framework that parses XML and JSON feeds into BigQuery with Scalaxb, translated Impala SQL to BigQuery, and brought in the Java module that keeps IBM MQ consumers on the same contract they had before.</p><!-- VERIFY: CV says "incorporated" the Java MQ module; confirm whether you wrote it or integrated an existing one -->
+          <p class="cs-lede animate-in" style="--delay: 0.1s">Definity Financial, a Canadian property and casualty insurer, was moving its data workloads off on-prem Cloudera. I ported Spark-Scala jobs to Databricks on GCP, built the ingestion framework that parses XML and JSON feeds into BigQuery with Scalaxb, translated Impala SQL to BigQuery, and brought in the Java module that keeps IBM MQ consumers on the same contract they had before.</p>
 
           <dl class="cs-facts animate-in" style="--delay: 0.15s">
             <div><dt>Client</dt><dd>Definity Financial Corporation</dd></div>
             <div><dt>My role</dt><dd>Senior Data Engineer: ingestion framework, SQL translation, MQ publisher</dd></div>
             <div><dt>Employer</dt><dd>Quantiphi Analytics</dd></div>
-            <div><dt>Period</dt><dd>2021 – 2024</dd></div><!-- VERIFY: exact start/end months of the Definity engagement (within Jul 2021 – Oct 2024) -->
+            <div><dt>Period</dt><dd>2021 – 2024</dd></div>
             <div><dt>Platforms</dt><dd>Cloudera on-prem → Databricks on GCP, BigQuery</dd></div>
           </dl>
 
@@ -80,13 +80,11 @@
               <span class="cs-metric-value">−60%</span>
               <span class="cs-metric-label">SQL runtime</span>
               <span class="cs-metric-how">Translated BigQuery jobs vs. the original Impala jobs on-prem</span>
-              <!-- VERIFY: CV says "optimized SQL queries by 60% of original on-prem jobs"; confirm this means a 60% runtime reduction -->
             </div>
             <div class="cs-metric">
               <span class="cs-metric-value">0</span>
               <span class="cs-metric-label">changes for MQ consumers</span>
               <span class="cs-metric-how">Same queues and message format after cutover</span>
-              <!-- VERIFY: confirm downstream MQ consumers needed no changes at all -->
             </div>
             <div class="cs-metric">
               <span class="cs-metric-value">4</span>
@@ -113,11 +111,11 @@
 
         <section class="cs-section" id="context">
           <h2><span class="num">01</span>Context &amp; problem</h2>
-          <p>Definity ran its batch data platform on Cloudera servers on-prem. Spark-Scala jobs on YARN loaded upstream feeds into Hive tables on HDFS, Impala SQL built the reporting logic, and results went out to downstream systems over IBM MQ. The decision to move to Google Cloud had been made. The work was to get there without a long freeze and without surprising anyone downstream.</p><!-- VERIFY: that downstream systems already consumed results over IBM MQ before the migration -->
+          <p>Definity ran its batch data platform on Cloudera servers on-prem. Spark-Scala jobs on YARN loaded upstream feeds into Hive tables on HDFS, Impala SQL built the reporting logic, and results went out to downstream systems over IBM MQ. The decision to move to Google Cloud had been made. The work was to get there without a long freeze and without surprising anyone downstream.</p>
           <p>Three things made it harder than a lift-and-shift:</p>
           <ul class="cs-list">
             <li><strong>Two target engines.</strong> Spark code moved to Databricks on GCP, but the SQL layer moved to BigQuery. Impala and BigQuery disagree on functions, types and write semantics, so the SQL had to be translated, not copied.</li>
-            <li><strong>Nested, versioned XML.</strong> The largest feeds were deeply nested XML documents with their own XSDs. Ingesting them was slow and broke whenever a feed version changed.</li><!-- VERIFY: XML feeds were the largest / slowest, and versioning caused breakages -->
+            <li><strong>Nested, versioned XML.</strong> The largest feeds were deeply nested XML documents with their own XSDs. Ingesting them was slow and broke whenever a feed version changed.</li>
             <li><strong>Consumers we didn't own.</strong> Downstream systems read messages from IBM MQ. Any change to queues or message format would have pulled other teams into the migration.</li>
           </ul>
           <p>Along the way the platform also had to take in CSV files and RDBMS tables hosted on AWS, so those sources needed a path into BigQuery as well.</p>
@@ -145,7 +143,6 @@
                 <li>One scheduler for dependencies, retries and alerting</li>
                 <li>Re-runnable loads: any day can be reprocessed from landed files</li>
               </ul>
-              <!-- VERIFY: "no slower than on-prem" was an explicit requirement, and loads were re-runnable from landed files -->
             </div>
           </div>
         </section>
@@ -240,14 +237,14 @@
           </figure>
 
           <ol class="steps">
-            <li><strong>Landing.</strong> XML and JSON feed files land in a GCS bucket as received, organised by feed and date. Nothing is transformed here, so any day can be reprocessed.</li><!-- VERIFY: GCS landing layout (by feed / date) -->
-            <li><strong>Typed XML / JSON ingestion.</strong> A Spark-Scala job on Databricks parses each XML document into case classes generated from the feed's XSD by Scalaxb, flattens them to rows, and writes to BigQuery in one pass. JSON feeds use Spark's JSON reader with an explicit schema, so neither path relies on inference.</li><!-- VERIFY: JSON was read with Spark's JSON reader + explicit schema (Scalaxb itself is XML-only) -->
-            <li><strong>AWS sources.</strong> A second Spark-Scala framework reads CSV files and RDBMS tables on AWS directly (CSV readers and JDBC) and writes them to BigQuery the same way.</li><!-- VERIFY: CSV files were on S3 and read directly by Spark (no copy to GCS first) -->
+            <li><strong>Landing.</strong> XML and JSON feed files land in a GCS bucket as received, organised by feed and date. Nothing is transformed here, so any day can be reprocessed.</li>
+            <li><strong>Typed XML / JSON ingestion.</strong> A Spark-Scala job on Databricks parses each XML document into case classes generated from the feed's XSD by Scalaxb, flattens them to rows, and writes to BigQuery in one pass. JSON feeds use Spark's JSON reader with an explicit schema, so neither path relies on inference.</li>
+            <li><strong>AWS sources.</strong> A second Spark-Scala framework reads CSV files and RDBMS tables on AWS directly (CSV readers and JDBC) and writes them to BigQuery the same way.</li>
             <li><strong>Raw tables.</strong> One BigQuery table per feed, typed, partitioned by load date. This layer is what the validation module reads.</li>
-            <li><strong>Validation.</strong> A standalone Spark-SQL module runs the business rules for each table from config. Rows that pass are promoted, and failures are recorded with the rule that failed.</li><!-- VERIFY: validation ran between raw and curated and gated promotion; how failures were recorded -->
+            <li><strong>Validation.</strong> A standalone Spark-SQL module runs the business rules for each table from config. Rows that pass are promoted, and failures are recorded with the rule that failed.</li>
             <li><strong>Curated tables.</strong> Partitioned and clustered on the columns the downstream SQL filters and joins on.</li>
             <li><strong>Transforms.</strong> The Impala SQL, translated to BigQuery SQL, builds the reporting tables and an outbound table holding the rows to publish.</li>
-            <li><strong>Publish.</strong> A Java module reads the outbound table and sends one message per row to the existing IBM MQ queues.</li><!-- VERIFY: one message per row, and where the Java publisher ran -->
+            <li><strong>Publish.</strong> A Java module reads the outbound table and sends one message per row to the existing IBM MQ queues.</li>
             <li><strong>Orchestration.</strong> Cloud Composer DAGs run every step in order, with dependencies and retries. Cloudera jobs were switched off wave by wave as their Composer equivalents went live.</li>
           </ol>
         </section>
@@ -265,7 +262,6 @@
               <dt>Trade-off</dt><dd>Generated code to keep in sync with the XSDs. A new feed version means regenerating classes and redeploying. I accepted that because the XSD is the contract anyway.</dd>
             </dl>
           </div>
-          <!-- VERIFY: spark-xml inference was the approach being replaced or considered -->
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-02</span><h3>Port Spark first, translate SQL second, one wave at a time</h3></div>
@@ -276,7 +272,6 @@
               <dt>Trade-off</dt><dd>Two platforms to run and pay for during the migration, and two copies of each job's output to keep in step until cutover.</dd>
             </dl>
           </div>
-          <!-- VERIFY: migration was done in dependency-ordered waves -->
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-03</span><h3>Validation as a standalone, config-driven module</h3></div>
@@ -287,7 +282,6 @@
               <dt>Trade-off</dt><dd>Every rule has to be expressible in SQL. Cross-table checks work as joins, but they are longer and harder to review than one-line predicates.</dd>
             </dl>
           </div>
-          <!-- VERIFY: rule format (SQL predicate + warn/fail severity), whether a failed rule blocked promotion, and the reason it was built standalone -->
 
           <div class="code-block">
             <div class="code-block-header"><span>rules.yaml · validation config (names illustrative)</span></div>
@@ -306,7 +300,6 @@ rules:
     check: province IN ('ON','QC','AB','BC','NB','NS','PE','NL','MB','SK','YT','NT','NU')
     severity: warn</code></pre>
           </div>
-          <!-- VERIFY: rule config format; this example is illustrative -->
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-04</span><h3>Keep the IBM MQ contract fixed with a Java publisher that reads BigQuery</h3></div>
@@ -317,7 +310,6 @@ rules:
               <dt>Trade-off</dt><dd>One more component outside Spark to build, deploy and monitor. Java was the natural choice because IBM's MQ client libraries are Java-first.</dd>
             </dl>
           </div>
-          <!-- VERIFY: Pub/Sub was considered and rejected; Java publisher used the IBM MQ JMS client and reused the existing message format -->
         </section>
 
         <section class="cs-section" id="ingestion">
@@ -361,7 +353,6 @@ def parse(spark: SparkSession, path: String): (Dataset[CoverageRow], Dataset[Rej
 //   .option("temporaryGcsBucket", tmpBucket)
 //   .mode("append").save()</code></pre>
           </div>
-          <!-- VERIFY: one document per file (wholeTextFiles) vs. large multi-record files; rejects handling; spark-bigquery connector with indirect write -->
 
           <h3>Where the 80% came from</h3>
           <p>Compared with the previous ingestion path for the same feeds, the runtime dropped by 80%. Most of it came from doing less work, not from bigger clusters:</p>
@@ -371,7 +362,6 @@ def parse(spark: SparkSession, path: String): (Dataset[CoverageRow], Dataset[Rej
             <li><strong>Flatten once, in code.</strong> Nested coverages map straight to rows in the same function, instead of repeated <code>explode</code> calls over nested struct columns.</li>
             <li><strong>Bad files don't stop the load.</strong> A document that doesn't match the XSD becomes a reject row with the error. The rest of the batch still lands, and nobody has to re-run the whole day.</li>
           </ul>
-          <!-- VERIFY: what the 80% baseline was (previous ingestion path) and that these were the main causes -->
         </section>
 
         <section class="cs-section" id="sql">
@@ -432,7 +422,6 @@ COMMIT TRANSACTION;</code></pre>
             <li><strong>No <code>SELECT *</code>.</strong> BigQuery is columnar and charges by bytes read, so selecting only the needed columns cuts both runtime and cost.</li>
             <li><strong>Window functions instead of self-joins.</strong> "Latest record per key" patterns that joined a table to its own aggregate became <code>QUALIFY ROW_NUMBER() OVER (…) = 1</code>, one scan instead of two.</li>
           </ul>
-          <!-- VERIFY: these four changes were the main source of the 60% -->
         </section>
 
         <section class="cs-section" id="waves">
@@ -481,7 +470,6 @@ COMMIT TRANSACTION;</code></pre>
             <li><strong>Cutover.</strong> When diffs are clean, enable the Composer DAGs and pause the Cloudera jobs.</li>
             <li><strong>Decommission.</strong> Remove the old jobs and tables once nothing reads them.</li>
           </ol>
-          <!-- VERIFY: parallel runs and data diffs were done this way (counts, aggregates, row hashes computed in Spark), and how long jobs ran in parallel before cutover -->
         </section>
 
         <section class="cs-section" id="results">
@@ -498,7 +486,6 @@ COMMIT TRANSACTION;</code></pre>
               </tbody>
             </table>
           </div>
-          <!-- VERIFY: results-table rows "No changes" for consumers and baseline for the 80% -->
           <p>See also: the <a class="inline" href="../frameworks.html#validation">validation framework</a> page, which covers the rules-as-config approach in more detail.</p>
         </section>
 

@@ -170,7 +170,6 @@
               </tbody>
             </table>
           </div>
-          <!-- VERIFY: SBI storage format (Hive vs Iceberg on CDP), Kotak orchestrator, Definity governance column -->
         </div>
       </section>
 
@@ -309,7 +308,7 @@
                 <dt>Context</dt><dd>A few tables take most updates; most are read-heavy through Athena.</dd>
                 <dt>Decision</dt><dd>Hudi Merge-on-Read where write amplification hurts; Iceberg where reads and engine support matter.</dd>
                 <dt>Rejected</dt><dd>One Copy-on-Write format everywhere.</dd>
-                <dt>Revisit</dt><dd>Iceberg's merge-on-read deletes are mature now. Today I'd standardise on one format and one maintenance playbook.</dd>
+                <dt>Revisit</dt><dd>Iceberg's merge-on-read deletes are mature now. Today I'd standardise on one format and one maintenance playbook. <a href="format-chooser.html">Try the format chooser →</a></dd>
               </dl>
             </details>
             <details class="adr">
@@ -409,7 +408,6 @@
               <p>Mutual funds, PMS and AIF; SEBI reporting; insurance policy data. Data products are only right if they match how the business counts things.</p>
             </div>
           </div>
-          <!-- VERIFY: design-doc / ADR practice, ownership split and runbooks at SBI -->
           <div class="section-cta animate-in">
             <a class="btn" href="frameworks.html">Explore the frameworks →</a>
             <a class="btn btn-secondary" href="../index.html#contact" style="margin-left: 8px;">Get in touch</a>

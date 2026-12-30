@@ -90,7 +90,6 @@
               <span class="cs-metric-value">0</span>
               <span class="cs-metric-label">SLA breaches from backfills</span>
               <span class="cs-metric-how">Historical backfills ran isolated from daily scheduled jobs</span>
-              <!-- VERIFY: confirm "0 SLA breaches" is accurate, or soften to "no measurable impact" -->
             </div>
           </div>
 
@@ -243,7 +242,6 @@
             <li><strong>Serve.</strong> Athena for analysts, Hive/Spark on EMR for downstream batch jobs, and BI and MIS reporting on gold. All of them read through the Glue Data Catalog.</li>
             <li><strong>Control plane &amp; governance.</strong> The table registry generates the orchestration, reconciliation checks and maintenance jobs (compaction, snapshot expiry). Lake Formation enforces tag-based access at query time.</li>
           </ol>
-          <!-- VERIFY: GoldenGate delivery target (S3 handler vs Kafka handler), file format (Avro vs JSON), and which orchestrator ran the merge jobs -->
         </section>
 
         <section class="cs-section" id="decisions">
@@ -255,7 +253,7 @@
             <dl class="decision-body">
               <dt>Context</dt><dd>Source tables lacked reliable <code>last_updated</code> columns, hard deletes happen, and production Oracle can't absorb extract load.</dd>
               <dt>Decision</dt><dd>Read redo logs with GoldenGate. Every committed change, deletes included, arrives in commit order with no query load on the source.</dd>
-              <dt>Alternatives</dt><dd>JDBC incremental pulls (miss deletes, add load); AWS DMS (viable, but GoldenGate was the client's established Oracle replication tooling).</dd><!-- VERIFY: reason GoldenGate was chosen over DMS -->
+              <dt>Alternatives</dt><dd>JDBC incremental pulls (miss deletes, add load); AWS DMS (viable, but GoldenGate was the client's established Oracle replication tooling).</dd>
               <dt>Trade-off</dt><dd>Trail and process management is an extra operational surface, and supplemental logging must be enabled per table. Both are owned by the client's DBA team, with clear runbooks.</dd>
             </dl>
           </div>
@@ -279,7 +277,6 @@
               <dt>Trade-off</dt><dd>Two maintenance playbooks (Hudi compaction and cleaning vs. Iceberg rewrite and snapshot expiry). The registry hides this from pipeline authors, since format is one config field.</dd>
             </dl>
           </div>
-          <!-- VERIFY: confirm which tables used Hudi vs Iceberg and that this was the reasoning -->
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-04</span><h3>Configuration, not code, for onboarding tables</h3></div>
@@ -381,7 +378,6 @@ WHEN NOT MATCHED AND s.op_type &lt;&gt; 'D' THEN INSERT ({cols}) VALUES ({vals})
             <li><strong>Rewriting whole marts.</strong> Gold rebuilds overwrote full tables. Switching to dynamic partition overwrite means only partitions touched by the day's changes are rewritten.</li>
             <li><strong>Wrong engine for the long tail.</strong> A long tail of small tables kept EMR clusters busy. Moving them to Glue jobs sized to their volume freed EMR capacity for the heavy tables.</li>
           </ul>
-          <!-- VERIFY: confirm these were the main contributors to the 33% saving -->
 
           <div class="code-block">
             <div class="code-block-header"><span>tuning.py · representative settings</span></div>
@@ -413,7 +409,6 @@ spark.sql("""CALL glue_catalog.system.rewrite_data_files(
             <li><strong>Row-level:</strong> data filters restrict some datasets by business unit where required.</li>
             <li><strong>Catalog:</strong> Iceberg and Hudi tables are registered in the Glue Data Catalog, so Athena, EMR and Glue all enforce the same policies.</li>
           </ul>
-          <!-- VERIFY: LF-tag names and whether row-level filters were used -->
         </section>
 
         <section class="cs-section" id="results">

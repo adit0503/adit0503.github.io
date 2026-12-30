@@ -80,7 +80,6 @@
               <span class="cs-metric-value">99%</span>
               <span class="cs-metric-label">reconciliation accuracy</span>
               <span class="cs-metric-how">On 5TB+ ingested; the remaining differences traced to documented causes</span>
-              <!-- VERIFY: what the 99% is a share of (rows, check results, or tables) and that it is first-run accuracy -->
             </div>
             <div class="cs-metric">
               <span class="cs-metric-value">−90%</span>
@@ -121,9 +120,7 @@
             <li><strong>No shared definitions.</strong> An investor, a folio or a distributor looked different in each system. Joining them was manual work, repeated for every report.</li>
             <li><strong>No trail.</strong> When someone asked where a reported number came from, the answer depended on who had built the extract.</li>
           </ul>
-          <!-- VERIFY: how reporting was done before the platform (extracts, spreadsheets, direct queries) -->
           <p>The brief was greenfield: one platform where source data lands, is checked against the source, and is modelled once for every consumer. It had to run on-premise. The client's data residency and regulatory stance ruled out public cloud for this platform, and Cloudera was already its standard for on-prem big data.</p>
-          <!-- VERIFY: the actual reasons for on-prem Cloudera (data residency, regulatory stance, existing infrastructure/licences) -->
         </section>
 
         <section class="cs-section" id="requirements">
@@ -150,7 +147,6 @@
               </ul>
             </div>
           </div>
-          <!-- VERIFY: extract-window / source-load constraint agreed with DBAs -->
         </section>
 
         <section class="cs-section" id="architecture">
@@ -250,7 +246,6 @@
             <li><strong>Orchestration.</strong> A Python framework holds table metadata and watermark state and generates the Airflow DAGs. Airflow runs ingestion, reconciliation and dbt in dependency order, with retries and SLAs.</li>
             <li><strong>Governance.</strong> The Hive Metastore holds schemas for both Spark and Impala. Apache Atlas classifies PII columns and records lineage. Ranger enforces access on what Atlas has classified (section 08).</li>
           </ol>
-          <!-- VERIFY: NiFi processors / watermark approach, bronze file format (Parquet vs ORC), whether DAGs are generated from config, and whether Ranger tag-based policies are used -->
         </section>
 
         <section class="cs-section" id="decisions">
@@ -266,7 +261,6 @@
               <dt>Trade-off</dt><dd>The team has to know two runtimes. Keeping the contract identical (config in, bronze table and audit row out) kept that cost small.</dd>
             </dl>
           </div>
-          <!-- VERIFY: the threshold or rule used to route a table to NiFi vs Spark -->
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-02</span><h3>dbt on two adapters: Spark builds silver, Impala builds gold</h3></div>
@@ -277,7 +271,6 @@
               <dt>Trade-off</dt><dd>Two sets of macros and some adapter feature gaps, such as fewer incremental strategies on the Impala side. Dependencies across the two projects live in Airflow, not in dbt's <code>ref()</code>.</dd>
             </dl>
           </div>
-          <!-- VERIFY: one vs two dbt projects, and which adapter gaps actually bit -->
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-03</span><h3>Star schema as the source of truth, One Big Table for serving</h3></div>
@@ -325,7 +318,6 @@
     sums: [AMOUNT, UNITS]
     business_date: TXN_DATE</code></pre>
           </div>
-          <!-- VERIFY: config format and field names of the actual framework -->
         </section>
 
         <section class="cs-section" id="model">
@@ -369,7 +361,6 @@
             <li><strong>Distributor, keyed on ARN.</strong> The ARN is the AMFI Registration Number every mutual fund distributor holds. Direct-plan transactions have no distributor and point to a single "direct" member.</li>
             <li><strong>Scheme</strong> carries plan (direct or regular), option (growth or IDCW) and SEBI scheme category. <strong>Date</strong> carries the calendar, the fiscal year and a business-day flag.</li>
           </ul>
-          <!-- VERIFY: dimension keys and attributes, handling of missing PAN, and whether PMS and AIF have their own facts sharing these dimensions -->
           <p>PMS and AIF data follow the same pattern with their own facts, sharing the investor and distributor dimensions. That shared dimension is what lets a 360 view show one investor across all three businesses.</p>
 
           <div class="code-block">
@@ -444,7 +435,6 @@ left join txn t on t.investor_key = i.investor_key</code></pre>
             <li><strong>L3, keyed row hashes.</strong> A hash of the normalised row per primary key, compared with a full outer join. The most expensive level, and the only one that tells you <em>which</em> rows differ: missing in bronze, extra in bronze, or changed.</li>
           </ol>
           <p>Every check writes a row to a <code>recon_audit</code> table: run, table, level, expected, actual, status and cause. The Airflow task that promotes to silver reads that table and only proceeds if every check for the batch passed. A dashboard on the same table shows trends per table.</p>
-          <!-- VERIFY: L3 scope (all keyed tables vs. a business-date window or high-value tables only) and the audit table columns -->
 
           <div class="code-block">
             <div class="code-block-header"><span>recon_l3.py · simplified from the framework</span></div>
@@ -483,14 +473,12 @@ def l3_compare(src, brz, keys, cols):
             <li><strong>Deletes.</strong> Watermark pulls never see a hard-deleted row, and soft-deleted rows are flagged differently in each system. Tables with deletes get a periodic key-only L3 comparison to find rows that no longer exist at source.</li>
           </ul>
           <p>Each cause is recorded as a documented exception for that table, with the rule that explains it. Anything that doesn't match a documented cause still blocks promotion.</p>
-          <!-- VERIFY: the actual causes behind the remaining ~1% and how exceptions were documented and approved -->
           <p>See also the <a class="inline" href="../frameworks.html#reconciliation">reconciliation framework</a> write-up.</p>
         </section>
 
         <section class="cs-section" id="runtime">
           <h2><span class="num">07</span>Runtime: where the 90% came from</h2>
           <p>Part of the work was moving existing on-prem analytics workloads onto the platform. These jobs ran one after another on a fixed schedule, and most reloaded full tables on every run. The 90% reduction in pipeline runtime came from changing how the work was scheduled and how much of it was done, not from bigger hardware.</p>
-          <!-- VERIFY: what the legacy workloads were (stored procedures, scripts, ETL tool) and that they ran sequentially with full reloads -->
           <ul class="cs-list">
             <li><strong>Dependencies instead of a sequence.</strong> Airflow DAGs declare real dependencies, so independent jobs run at the same time. Runtime is set by the critical path, not the sum of every job.</li>
             <li><strong>Incremental instead of full reloads.</strong> Watermark-based ingestion, and gold models that overwrite only the business-date partitions touched by new data.</li>
@@ -498,7 +486,6 @@ def l3_compare(src, brz, keys, cols):
             <li><strong>One framework, not per-job scripts.</strong> The custom Python framework gives every job the same retries, logging and audit, so a failure re-runs one task instead of the whole chain.</li>
           </ul>
           <p>The conversions were AI-assisted. A model drafted the translation of legacy logic into dbt models and PySpark. Nothing shipped on the draft alone: each migrated pipeline ran alongside the legacy job and its output was compared with the same reconciliation checks before cut-over.</p>
-          <!-- VERIFY: how AI-assisted tooling was used, what it converted, and how the 90% was measured (end-to-end wall clock, same data) -->
           <p>See also the <a class="inline" href="../frameworks.html#ai-migration">AI-assisted migration toolkit</a>.</p>
         </section>
 
@@ -510,7 +497,6 @@ def l3_compare(src, brz, keys, cols):
             <li><strong>dbt context</strong> such as model descriptions and owners is published to Atlas from dbt's <code>manifest.json</code>, so the lineage graph carries business meaning, not only table names.</li>
             <li><strong>Access</strong> is enforced with Ranger tag-based policies on the PII classification: masked for most roles, visible only to roles that need it.</li>
           </ul>
-          <!-- VERIFY: how dbt lineage reached Atlas (built-in Impala/Spark hooks vs. custom push from manifest.json) and whether Ranger tag-based masking was used -->
           <p>The practical result: when a SEBI report or a dashboard number is questioned, the lineage graph shows the path from the report table back to the source table, and which columns on that path hold PII.</p>
         </section>
 
@@ -524,7 +510,6 @@ def l3_compare(src, brz, keys, cols):
             <li><strong>Mentoring.</strong> Pairing on Spark tuning and dimensional modelling, and having engineers present their own designs in review rather than presenting for them.</li>
             <li><strong>Working across teams.</strong> With reporting and compliance teams on SEBI report definitions, with DBAs on extract windows and read access, and with business users on what Customer 360 and Distributor 360 should answer.</li>
           </ul>
-          <!-- VERIFY: ownership split, review and test standards, mentoring practices and stakeholder groups -->
         </section>
 
         <section class="cs-section" id="results">
@@ -564,7 +549,6 @@ def l3_compare(src, brz, keys, cols):
                 <li>Agree data contracts with source application teams up front, especially for schema changes and how deletes are flagged.</li>
                 <li>Use log-based CDC for the highest-churn tables instead of watermarks, so hard deletes are captured rather than found later.</li>
               </ul>
-              <!-- VERIFY: whether Iceberg was already used, and whether reconciliation was in fact built alongside the first pipelines -->
             </div>
           </div>
 
@@ -575,7 +559,6 @@ def l3_compare(src, brz, keys, cols):
             <div class="stack-group"><h4>Model &amp; serve</h4><div class="tags"><span class="tag">dbt-spark</span><span class="tag">dbt-impala</span><span class="tag">Impala</span></div></div>
             <div class="stack-group"><h4>Orchestrate &amp; govern</h4><div class="tags"><span class="tag">Airflow</span><span class="tag">Python</span><span class="tag">Apache Atlas</span><span class="tag">Apache Ranger</span></div></div>
           </div>
-          <!-- VERIFY: Apache Ranger is not in the CV stack; remove if not used -->
           <p style="margin-top: 24px; font-size: 0.85rem; color: var(--muted);">Diagrams and code are simplified and use illustrative table names. Client-confidential details are left out.</p>
         </section>
       </article>

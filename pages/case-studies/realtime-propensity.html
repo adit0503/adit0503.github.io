@@ -90,7 +90,6 @@
               <span class="cs-metric-value">1</span>
               <span class="cs-metric-label">definition per feature</span>
               <span class="cs-metric-how">The same feature code runs in the stream and in training-set builds</span>
-              <!-- VERIFY: confirm feature logic was actually shared between the streaming job and the training pipeline -->
             </div>
           </div>
 
@@ -221,25 +220,19 @@
 
           <ol class="steps">
             <li><strong>Events into MSK.</strong> Page views, clicks and cart events from web and app clients are produced to Amazon MSK topics with the session id as the message key. Kafka's default partitioner hashes the key, so every event of a session lands in the same partition, in order.</li>
-            <!-- VERIFY: message key was session_id (not user_id or visitor id), and which service produced the events -->
             <li><strong>Spark Streaming on EMR.</strong> A direct Kafka stream reads each partition as one Spark task per micro-batch. Events are parsed and validated, and malformed records are dropped and counted rather than failing the batch.</li>
-            <!-- VERIFY: handling of malformed events (drop + count vs. dead-letter topic) -->
             <li><strong>Sessionize and aggregate.</strong> Per-session state holds running aggregates: page views, dwell time, cart adds, time since the last action. Each batch updates the state for the sessions it touched and emits their current feature vectors. Sessions that go quiet time out and their state is dropped.</li>
             <li><strong>Score and act.</strong> The feature vector goes to the EPP scoring engine, which runs the LightGBM model and returns a propensity score. The engagement layer uses the score to choose an action, or to do nothing.</li>
             <li><strong>CDC from MySQL.</strong> AWS DMS does one full load of the selected tables, then replicates ongoing changes by reading the MySQL binlog. Output lands in S3 as files per table, each change row tagged with its operation.</li>
             <li><strong>Hive tables.</strong> External Hive tables sit over the DMS output, and a scheduled job rebuilds current-state tables from the change rows (section 06). Archived raw events sit next to them for history.</li>
-            <!-- VERIFY: raw events were archived from Kafka to S3 for training, and by what mechanism -->
             <li><strong>Train and ship the model.</strong> Training sets combine historical session features, built with the same feature code as the stream, with purchase outcomes from the order data. The trained LightGBM model is versioned and loaded by the scoring engine.</li>
-            <!-- VERIFY: who owned model training (data science team?) and how artifacts reached the scoring engine -->
             <li><strong>Reliability.</strong> Offsets are committed only after a batch's output is written. Spark checkpoints hold session state. Topic retention is long enough to replay after an outage, and consumer lag is watched per partition.</li>
-            <!-- VERIFY: session state kept with Spark stateful operators + checkpoints (vs. an external store such as Redis/HBase) -->
           </ol>
         </section>
 
         <section class="cs-section" id="decisions">
           <h2><span class="num">04</span>Key design decisions</h2>
           <p>Not all of these were my calls. Some came with the platform and I worked within them. The reasoning below is what I took away from building and running the jobs.</p>
-          <!-- VERIFY: which of D-01..D-06 were Aditya's own decisions vs. inherited -->
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-01</span><h3>Partition topics by session id</h3></div>
@@ -250,7 +243,6 @@
               <dt>Trade-off</dt><dd>Hot keys. One very active session, often a bot, loads one partition while others sit idle. And partition count is effectively fixed: adding partitions changes which partition a key hashes to, which breaks per-session ordering during the change. So partitions are sized up front for growth.</dd>
             </dl>
           </div>
-          <!-- VERIFY: how hot keys / bot sessions were handled, if at all -->
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-02</span><h3>Pick the micro-batch interval from processing time, then cap batch size</h3></div>
@@ -271,7 +263,6 @@
 # finish the in-flight batch before stopping on deploy
 --conf spark.streaming.stopGracefullyOnShutdown=true</code></pre>
           </div>
-          <!-- VERIFY: batch interval and rate settings actually used -->
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-03</span><h3>At-least-once delivery with idempotent writes, not end-to-end exactly-once</h3></div>
@@ -292,7 +283,6 @@
               <dt>Trade-off</dt><dd>Broker storage on MSK grows with retention, multiplied by the replication factor. Retention is a cost lever, so it is set per topic.</dd>
             </dl>
           </div>
-          <!-- VERIFY: retention values / policy per topic -->
 
           <div class="decision">
             <div class="decision-head"><span class="decision-id">D-05</span><h3>One feature definition for streaming and training</h3></div>
@@ -303,7 +293,6 @@
               <dt>Trade-off</dt><dd>Feature code has to work in two runtimes and be versioned with the model. A feature change means retraining before it ships.</dd>
             </dl>
           </div>
-          <!-- VERIFY: feature code sharing mechanism (shared library / module) between streaming and offline -->
         </section>
 
         <section class="cs-section" id="delivery">
@@ -361,7 +350,6 @@
             <li><strong>Write, then commit.</strong> The batch writes its scores first. Only then are its offset ranges committed to the group. A crash in between replays the batch from the last committed offsets.</li>
             <li><strong>Replays don't double count.</strong> One session lives in one partition, and offsets in a partition only go up. So each session's state keeps the highest offset it has applied, and events at or below it are skipped. Score rows are upserts per session that only replace a stored row with a newer offset.</li>
           </ol>
-          <!-- VERIFY: per-session high-water-offset dedupe and conditional upsert were how idempotency was implemented -->
 
           <div class="code-block">
             <div class="code-block-header"><span>EppFeatureStream.scala · commit-after-output with the Kafka 0.10 direct stream (simplified)</span></div>
@@ -390,7 +378,6 @@ stream.foreachRDD { rdd =&gt;
 }</code></pre>
           </div>
           <p>The API that exposes <code>commitAsync</code> (<code>spark-streaming-kafka-0-10</code>) is Scala/Java only, which is why this sketch is in Scala even though most of my feature code was Python. If sessionization uses a stateful operator such as <code>mapWithState</code>, the offset ranges have to be captured from the source stream before the state step, because only the Kafka RDD carries them. Committed offsets also make consumer lag visible per partition with standard Kafka tooling.</p>
-          <!-- VERIFY: language split (Scala vs PySpark) for the streaming jobs, and how offsets were actually committed/stored -->
 
           <h3>How I'd write it today</h3>
           <p>Structured Streaming keeps the same contract with less code to get wrong. It records each micro-batch's offset range in its checkpoint before running the batch, so after a crash it re-runs the same <code>batch_id</code> over exactly the same events. That makes <code>(session_id, batch_id)</code> a stable idempotency key, which DStreams can't promise: after a restart there, batch boundaries are re-planned from the last committed offsets.</p>
@@ -439,7 +426,6 @@ def score_batch(batch_df, batch_id):
               <dt>Trade-off</dt><dd>DMS writes change files, not tables. Turning them into current state is our job, and so is watching the task for errors and binlog lag.</dd>
             </dl>
           </div>
-          <!-- VERIFY: DMS endpoint settings (Parquet vs CSV, timestamp column) and whether MySQL was RDS or self-managed -->
 
           <p>Each change row in the DMS output carries an <code>Op</code> column (<code>I</code>, <code>U</code>, <code>D</code>) and, with the <code>TimestampColumnName</code> endpoint setting, the source commit time. External Hive tables read these files as they arrive. A scheduled job then rebuilds a current-state table by keeping the latest change per primary key and dropping keys whose latest change is a delete:</p>
 
@@ -457,7 +443,6 @@ WHERE rn = 1
   -- full-load rows have no Op unless IncludeOpForFullLoad is set
   AND COALESCE(op, 'I') &lt;&gt; 'D';</code></pre>
           </div>
-          <!-- VERIFY: current-state rebuild approach in Hive (full INSERT OVERWRITE vs partition-level) -->
           <p>One limitation I'd call out: a commit timestamp is coarse. Two changes to the same row in one transaction share it, so ordering by it alone can tie. It's the first thing I'd fix today (see the retrospective).</p>
         </section>
 

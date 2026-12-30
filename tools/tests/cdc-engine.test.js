@@ -1,4 +1,4 @@
-// Run with: node --test tools/tests/
+// Run with: node --test tools/tests/*.test.js
 const test = require('node:test');
 const assert = require('node:assert');
 const { Sim, diffKeys, liveRows, mergeByCommit, randomTrial } = require('../../js/cdc-engine.js');

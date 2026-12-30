@@ -27,6 +27,9 @@ Personal portfolio website showcasing data engineering expertise, projects, and 
 | `pages/frameworks.html` | Reusable frameworks: metadata-driven ingestion, reconciliation, validation, Airflow operators, Iceberg health, AI-assisted migration |
 | `pages/case-studies/*.html` | Architecture case studies (Kotak CDC lakehouse, SBI greenfield lakehouse, Definity GCP migration, Zineone real-time scoring) with SVG diagrams |
 | `pages/cdc-demo.html` | Interactive CDC merge demo: late, duplicate and failed changes against two merge strategies |
+| `pages/format-chooser.html` | Four questions that recommend Iceberg, Delta Lake or Hudi |
+| `pages/search.html` | Passage search over case studies, experience and articles, run in the browser |
+| `pages/summary.html` | One-page printable summary |
 | `pages/projects.html` | Filterable project showcase with impact metrics |
 | `pages/skills.html` | Depth & evidence matrix + categorized tech stack |
 | `pages/education.html` | USC MS CS + Mumbai BE with coursework |
@@ -100,7 +103,8 @@ python3 -m http.server
 │   └── platform/         # governance, CDC, modeling, cost
 ├── tools/
 │   ├── diagrams/         # Python SVG diagram generators
-│   ├── tests/            # node --test tools/tests/
+│   ├── tests/            # node --test tools/tests/*.test.js
+│   ├── search/           # builds js/search-index.json
 │   └── og/               # source for img/og-card.png
 └── img/
     └── og-card.png       # social preview image
@@ -112,6 +116,20 @@ python3 -m http.server
 - Vanilla JavaScript (IntersectionObserver, requestAnimationFrame)
 - Google Fonts (Inter, JetBrains Mono)
 - Hosted on GitHub Pages
+
+## Search Index
+
+`pages/search.html` reads `js/search-index.json`. Rebuild it after editing any page:
+
+```bash
+python3 tools/search/build_index.py
+```
+
+## Tests
+
+```bash
+node --test tools/tests/*.test.js   # also fails if the search index is out of date
+```
 
 ## Architecture Diagrams
 
