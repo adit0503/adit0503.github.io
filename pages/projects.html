@@ -246,6 +246,28 @@
           </div>
         </div>
       </section>
+      <section class="section section-alt" id="behind-the-numbers">
+        <div class="container">
+          <div class="section-header animate-in">
+            <h2>Behind the numbers</h2>
+            <p style="color: var(--text-secondary); margin-top: 12px; max-width: 760px; line-height: 1.75;">What I did to get each result, and what usually drives a gain like it. The last column is general engineering experience, not a measured breakdown of each project.</p>
+          </div>
+          <div class="results-table-wrap animate-in">
+            <table class="results-table">
+              <thead><tr><th>Result</th><th>What I did</th><th>What typically drives it</th></tr></thead>
+              <tbody>
+                <tr><td>90% less pipeline runtime<br /><span style="font-weight: 400;"><a href="case-studies/sbi-lakehouse.html" style="color: var(--accent);">SBI Funds</a></span></td><td>Migrated on-prem analytics workloads with AI-assisted tooling, Airflow orchestration and custom Python frameworks.</td><td>Running independent jobs in parallel, and processing only new data instead of reloading full tables.</td></tr>
+                <tr><td>99% reconciliation accuracy<br /><span style="font-weight: 400;"><a href="case-studies/sbi-lakehouse.html" style="color: var(--accent);">SBI Funds</a></span></td><td>Built pipelines that ingested 5TB+ from Oracle, SQL Server and MariaDB, reconciled against the source systems.</td><td>Remaining differences tend to be timing, such as rows corrected after an extract, or rounding and date handling between databases.</td></tr>
+                <tr><td>33% lower compute cost<br /><span style="font-weight: 400;"><a href="case-studies/kotak-cdc-lakehouse.html" style="color: var(--accent);">Kotak Mutual Fund</a></span></td><td>Tuned Spark on EMR and Glue: shuffle optimization, dynamic partitioning and compaction.</td><td>Fewer small files to read and rewrite, and shuffles sized to the data.</td></tr>
+                <tr><td>55% less deployment time<br /><span style="font-weight: 400;"><a href="case-studies/kotak-cdc-lakehouse.html" style="color: var(--accent);">Kotak Mutual Fund</a></span></td><td>Moved on-prem analytics workloads to the cloud with AI-assisted code conversion and validation.</td><td>Less manual rewriting. AI drafts the conversion, and engineers review it and compare outputs.</td></tr>
+                <tr><td>80% less ingestion runtime<br /><span style="font-weight: 400;"><a href="case-studies/definity-migration.html" style="color: var(--accent);">Definity Financial</a></span></td><td>Developed a framework that parses XML and JSON into BigQuery using Scalaxb.</td><td>Types generated from the schema, which avoids a separate pass to infer it and reduces clean-up later.</td></tr>
+                <tr><td>60% SQL optimization<br /><span style="font-weight: 400;"><a href="case-studies/definity-migration.html" style="color: var(--accent);">Definity Financial</a></span></td><td>Translated Impala SQL to BigQuery and optimized the queries against the original on-prem jobs.</td><td>Partitioning, clustering, reading only the needed columns, and the move to BigQuery itself.</td></tr>
+                <tr><td>30% faster Athena queries<br /><span style="font-weight: 400;">Scotts-Miracle Gro</span></td><td>Applied partition pruning and predicate pushdown.</td><td>Reading less data for each query.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="site-footer">
